@@ -1,0 +1,17 @@
+[
+  {
+    "slug": "ent-a",
+    "api_url": "https://api.github.com",
+    "type": "ghec",
+    "org_allow": ["*"],
+    "org_deny": []
+  },
+  {
+    "slug": "ent-b",
+    "api_url": "https://api.github.com",
+    "type": "copilot-only",
+    "org_allow": ["org1", "org2"],
+    "org_deny": []
+  }
+]
+

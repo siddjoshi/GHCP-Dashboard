@@ -1,0 +1,25 @@
+name: ingest-github-analytics
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch: {}
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install deps
+        run: pip install -r etl/requirements.txt
+      - name: Run ingest
+        env:
+          ENTERPRISE_CONFIG: ${{ secrets.ENTERPRISE_CONFIG_JSON }}
+          SECRETS: ${{ secrets.SECRETS_JSON }}
+        run: python etl/ingest.py
+      - name: Run transform
+        run: python etl/transform.py
+

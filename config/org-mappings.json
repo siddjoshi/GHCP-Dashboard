@@ -1,0 +1,10 @@
+{
+  "ent-a": {
+    "org1": "Payments",
+    "org2": "Platform"
+  },
+  "ent-b": {
+    "org1": "Research"
+  }
+}
+
