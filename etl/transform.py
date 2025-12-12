@@ -5,6 +5,20 @@ from typing import List
 import pandas as pd
 
 
+# Column definitions
+DIM_REPO_COLUMNS = [
+    "id",
+    "name",
+    "full_name",
+    "visibility",
+    "default_branch",
+    "allow_security_and_analysis",
+    "effective_from",
+    "effective_to",
+    "is_current",
+]
+
+
 def _load_json(path: str):
     return json.loads(pathlib.Path(path).read_text())
 
@@ -12,32 +26,11 @@ def _load_json(path: str):
 def build_dim_repo(repos_json: List[dict]):
     df = pd.DataFrame(repos_json)
     if df.empty:
-        return pd.DataFrame(columns=[
-            "id",
-            "name",
-            "full_name",
-            "visibility",
-            "default_branch",
-            "allow_security_and_analysis",
-            "effective_from",
-            "effective_to",
-            "is_current",
-        ])
+        return pd.DataFrame(columns=DIM_REPO_COLUMNS)
     df["effective_from"] = pd.Timestamp.utcnow()
     df["effective_to"] = pd.Timestamp.max
     df["is_current"] = True
-    cols = [
-        "id",
-        "name",
-        "full_name",
-        "visibility",
-        "default_branch",
-        "allow_security_and_analysis",
-        "effective_from",
-        "effective_to",
-        "is_current",
-    ]
-    return df[cols]
+    return df[DIM_REPO_COLUMNS]
 
 
 def build_fact_pr(prs_json: List[dict]):
