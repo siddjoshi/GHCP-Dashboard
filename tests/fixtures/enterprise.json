@@ -1,0 +1,7 @@
+{
+  "id": 12345,
+  "slug": "test-enterprise",
+  "name": "Test Enterprise",
+  "plan": "enterprise",
+  "created_at": "2020-01-01T00:00:00Z"
+}
