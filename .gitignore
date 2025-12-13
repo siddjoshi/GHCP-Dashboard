@@ -61,3 +61,5 @@ config/secrets.json
 tmp/
 temp/
 .cache/
+
+config/enterprises.json
