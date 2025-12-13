@@ -35,7 +35,7 @@ class TestBuildDimRepo:
         assert len(df) == 2
         assert list(df["id"]) == [1, 2]
         assert df["is_current"].all()
-        assert all(df["effective_to"] == pd.Timestamp.max)
+        assert all(df["effective_to"] == pd.Timestamp('2099-12-31'))
 
     @pytest.mark.unit
     def test_empty_repos_list(self):

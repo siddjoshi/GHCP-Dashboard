@@ -85,7 +85,7 @@ def build_dim_repo(repos_json: List[dict]):
     if df.empty:
         return pd.DataFrame(columns=DIM_REPO_COLUMNS)
     df["effective_from"] = pd.Timestamp.utcnow()
-    df["effective_to"] = pd.Timestamp.max
+    df["effective_to"] = pd.Timestamp('2099-12-31')
     df["is_current"] = True
     return df[DIM_REPO_COLUMNS]
 
@@ -163,7 +163,7 @@ def build_dim_org(orgs_json: List[dict], ent_id: Optional[int] = None) -> pd.Dat
     
     # Add SCD2 fields
     df["effective_from"] = pd.Timestamp.utcnow()
-    df["effective_to"] = pd.Timestamp.max
+    df["effective_to"] = pd.Timestamp('2099-12-31')
     df["is_current"] = True
     
     # Select available columns
@@ -196,7 +196,7 @@ def build_dim_user(users_data: List[dict]) -> pd.DataFrame:
     
     # Add SCD2 fields
     df["effective_from"] = pd.Timestamp.utcnow()
-    df["effective_to"] = pd.Timestamp.max
+    df["effective_to"] = pd.Timestamp('2099-12-31')
     df["is_current"] = True
     
     # Select available columns
@@ -241,7 +241,7 @@ def build_dim_copilot_seat(seats_json: List[dict], ent_id: Optional[int] = None,
     
     # Add SCD2 fields
     df["effective_from"] = pd.Timestamp.utcnow()
-    df["effective_to"] = pd.Timestamp.max
+    df["effective_to"] = pd.Timestamp('2099-12-31')
     df["is_current"] = True
     
     # Select available columns
@@ -685,7 +685,7 @@ def main():
     else:
         # Try to get from config
         try:
-            enterprises, _ = _load_json("config/enterprises.json"), None
+            enterprises = _load_json("config/enterprises.json")
             if isinstance(enterprises, list) and enterprises:
                 enterprise_slug = enterprises[0].get("slug")
             else:
