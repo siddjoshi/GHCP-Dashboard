@@ -135,3 +135,81 @@ CREATE TABLE fact_ghas_alert (
   sla_breached BIT
 );
 
+-- New tables for enhanced metrics
+
+CREATE TABLE dim_team (
+  team_id BIGINT PRIMARY KEY,
+  org_id BIGINT,
+  name NVARCHAR(200),
+  slug NVARCHAR(200),
+  description NVARCHAR(500),
+  privacy NVARCHAR(20),
+  effective_from DATETIME2,
+  effective_to DATETIME2,
+  is_current BIT,
+  FOREIGN KEY (org_id) REFERENCES dim_org(org_id)
+);
+
+CREATE TABLE bridge_team_user (
+  team_id BIGINT,
+  user_id BIGINT,
+  org_id BIGINT,
+  role NVARCHAR(50),
+  added_at DATETIME2,
+  PRIMARY KEY (team_id, user_id),
+  FOREIGN KEY (team_id) REFERENCES dim_team(team_id),
+  FOREIGN KEY (user_id) REFERENCES dim_user(user_id),
+  FOREIGN KEY (org_id) REFERENCES dim_org(org_id)
+);
+
+CREATE TABLE fact_developer_activity_daily (
+  date_id INT,
+  user_id BIGINT,
+  repo_id BIGINT,
+  commits INT,
+  lines_added INT,
+  lines_deleted INT,
+  net_lines INT,
+  files_changed INT,
+  prs_opened INT,
+  prs_merged INT,
+  issues_opened INT,
+  PRIMARY KEY (date_id, user_id, repo_id),
+  FOREIGN KEY (date_id) REFERENCES dim_date(date_id),
+  FOREIGN KEY (user_id) REFERENCES dim_user(user_id),
+  FOREIGN KEY (repo_id) REFERENCES dim_repo(id)
+);
+
+CREATE TABLE fact_deployment (
+  deployment_id BIGINT PRIMARY KEY,
+  repo_id BIGINT,
+  environment NVARCHAR(100),
+  ref NVARCHAR(200),
+  created_at DATETIME2,
+  updated_at DATETIME2,
+  creator_id BIGINT,
+  task NVARCHAR(200),
+  date_id INT,
+  FOREIGN KEY (repo_id) REFERENCES dim_repo(id),
+  FOREIGN KEY (creator_id) REFERENCES dim_user(user_id),
+  FOREIGN KEY (date_id) REFERENCES dim_date(date_id)
+);
+
+CREATE TABLE fact_workflow_run (
+  run_id BIGINT PRIMARY KEY,
+  workflow_id BIGINT,
+  repo_id BIGINT,
+  name NVARCHAR(200),
+  status NVARCHAR(50),
+  conclusion NVARCHAR(50),
+  created_at DATETIME2,
+  run_started_at DATETIME2,
+  updated_at DATETIME2,
+  duration_seconds DECIMAL(10,2),
+  triggering_actor_id BIGINT,
+  date_id INT,
+  FOREIGN KEY (repo_id) REFERENCES dim_repo(id),
+  FOREIGN KEY (triggering_actor_id) REFERENCES dim_user(user_id),
+  FOREIGN KEY (date_id) REFERENCES dim_date(date_id)
+);
+

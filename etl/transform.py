@@ -568,6 +568,294 @@ def build_dim_date(start_date: str = "2020-01-01", end_date: Optional[str] = Non
     return df
 
 
+def build_dim_team(teams_json: List[dict], org_id: Optional[int] = None) -> pd.DataFrame:
+    """Transform team data into dimension table format."""
+    if not teams_json:
+        return pd.DataFrame()
+    
+    df = pd.DataFrame(teams_json)
+    if df.empty:
+        return df
+    
+    # Rename id to team_id
+    if "id" in df.columns:
+        df = df.rename(columns={"id": "team_id"})
+    
+    # Add org_id if provided
+    if org_id is not None:
+        df["org_id"] = org_id
+    
+    # Add SCD2 fields
+    df["effective_from"] = pd.Timestamp.utcnow()
+    df["effective_to"] = pd.Timestamp('2099-12-31')
+    df["is_current"] = True
+    
+    # Select relevant columns
+    columns = ["team_id", "org_id", "name", "slug", "description", "privacy", 
+               "effective_from", "effective_to", "is_current"]
+    available_cols = [col for col in columns if col in df.columns]
+    
+    return df[available_cols] if available_cols else df
+
+
+def build_bridge_team_user(teams_data: List[dict], members_data: Dict[str, List[dict]], 
+                            org_id: Optional[int] = None) -> pd.DataFrame:
+    """Build bridge table for many-to-many team-user relationships."""
+    records = []
+    
+    for team in teams_data:
+        team_id = team.get("id")
+        team_slug = team.get("slug")
+        
+        # Get members for this team
+        team_members = members_data.get(team_slug, [])
+        
+        for member in team_members:
+            records.append({
+                "team_id": team_id,
+                "user_id": member.get("id"),
+                "org_id": org_id,
+                "role": member.get("role", "member"),
+                "added_at": pd.Timestamp.utcnow(),  # GitHub API doesn't provide this
+            })
+    
+    if not records:
+        return pd.DataFrame()
+    
+    return pd.DataFrame(records)
+
+
+def build_fact_developer_activity_daily(commits_df: pd.DataFrame, prs_df: pd.DataFrame, 
+                                       issues_df: pd.DataFrame) -> pd.DataFrame:
+    """Build daily aggregated developer activity metrics.
+    
+    This creates a daily rollup of developer activity including:
+    - Commits, PRs opened/merged, issues opened
+    - Lines of code added/deleted
+    - Files changed
+    """
+    records = []
+    
+    # Process commits by date and author
+    if not commits_df.empty and "author_id" in commits_df.columns and "committed_at" in commits_df.columns:
+        commits_df["date"] = pd.to_datetime(commits_df["committed_at"]).dt.date
+        
+        commit_agg = commits_df.groupby(["date", "author_id", "repo_id"]).agg({
+            "commit_sha": "count",  # Number of commits
+            "additions": "sum",
+            "deletions": "sum",
+            "files_changed": "sum",
+        }).reset_index()
+        
+        commit_agg = commit_agg.rename(columns={"commit_sha": "commits"})
+        
+        for _, row in commit_agg.iterrows():
+            records.append({
+                "date": row["date"],
+                "user_id": row["author_id"],
+                "repo_id": row["repo_id"],
+                "commits": int(row["commits"]),
+                "lines_added": int(row["additions"]) if pd.notna(row["additions"]) else 0,
+                "lines_deleted": int(row["deletions"]) if pd.notna(row["deletions"]) else 0,
+                "files_changed": int(row["files_changed"]) if pd.notna(row["files_changed"]) else 0,
+                "prs_opened": 0,
+                "prs_merged": 0,
+                "issues_opened": 0,
+            })
+    
+    # Process PRs by date and author
+    if not prs_df.empty and "author_id" in prs_df.columns and "created_at" in prs_df.columns:
+        prs_df["date"] = pd.to_datetime(prs_df["created_at"]).dt.date
+        
+        pr_opened_agg = prs_df.groupby(["date", "author_id", "repo_id"]).size().reset_index(name="prs_opened")
+        
+        # Merge with existing records or create new
+        for _, row in pr_opened_agg.iterrows():
+            # Find existing record
+            existing = next(
+                (r for r in records if r["date"] == row["date"] and 
+                 r["user_id"] == row["author_id"] and r["repo_id"] == row["repo_id"]), 
+                None
+            )
+            
+            if existing:
+                existing["prs_opened"] = int(row["prs_opened"])
+            else:
+                records.append({
+                    "date": row["date"],
+                    "user_id": row["author_id"],
+                    "repo_id": row["repo_id"],
+                    "commits": 0,
+                    "lines_added": 0,
+                    "lines_deleted": 0,
+                    "files_changed": 0,
+                    "prs_opened": int(row["prs_opened"]),
+                    "prs_merged": 0,
+                    "issues_opened": 0,
+                })
+        
+        # Count merged PRs
+        merged_prs = prs_df[prs_df["merged_at"].notna()].copy()
+        if not merged_prs.empty:
+            merged_prs["merge_date"] = pd.to_datetime(merged_prs["merged_at"]).dt.date
+            pr_merged_agg = merged_prs.groupby(["merge_date", "author_id", "repo_id"]).size().reset_index(name="prs_merged")
+            
+            for _, row in pr_merged_agg.iterrows():
+                # Find existing record by merge date
+                existing = next(
+                    (r for r in records if r["date"] == row["merge_date"] and 
+                     r["user_id"] == row["author_id"] and r["repo_id"] == row["repo_id"]), 
+                    None
+                )
+                
+                if existing:
+                    existing["prs_merged"] = int(row["prs_merged"])
+                else:
+                    records.append({
+                        "date": row["merge_date"],
+                        "user_id": row["author_id"],
+                        "repo_id": row["repo_id"],
+                        "commits": 0,
+                        "lines_added": 0,
+                        "lines_deleted": 0,
+                        "files_changed": 0,
+                        "prs_opened": 0,
+                        "prs_merged": int(row["prs_merged"]),
+                        "issues_opened": 0,
+                    })
+    
+    # Process issues by date and author
+    if not issues_df.empty and "author_id" in issues_df.columns and "created_at" in issues_df.columns:
+        issues_df["date"] = pd.to_datetime(issues_df["created_at"]).dt.date
+        
+        issue_agg = issues_df.groupby(["date", "author_id", "repo_id"]).size().reset_index(name="issues_opened")
+        
+        for _, row in issue_agg.iterrows():
+            # Find existing record
+            existing = next(
+                (r for r in records if r["date"] == row["date"] and 
+                 r["user_id"] == row["author_id"] and r["repo_id"] == row["repo_id"]), 
+                None
+            )
+            
+            if existing:
+                existing["issues_opened"] = int(row["issues_opened"])
+            else:
+                records.append({
+                    "date": row["date"],
+                    "user_id": row["author_id"],
+                    "repo_id": row["repo_id"],
+                    "commits": 0,
+                    "lines_added": 0,
+                    "lines_deleted": 0,
+                    "files_changed": 0,
+                    "prs_opened": 0,
+                    "prs_merged": 0,
+                    "issues_opened": int(row["issues_opened"]),
+                })
+    
+    if not records:
+        return pd.DataFrame()
+    
+    df = pd.DataFrame(records)
+    
+    # Calculate net lines
+    df["net_lines"] = df["lines_added"] - df["lines_deleted"]
+    
+    # Convert date to date_id (YYYYMMDD)
+    df["date_id"] = pd.to_datetime(df["date"]).dt.strftime("%Y%m%d").astype(int)
+    
+    logger.info(f"Built {len(df)} developer activity daily records")
+    return df
+
+
+def build_fact_deployment(deployments_json: List[dict], repo_id: Optional[int] = None) -> pd.DataFrame:
+    """Transform deployment data into fact table format."""
+    if not deployments_json:
+        return pd.DataFrame()
+    
+    df = pd.DataFrame(deployments_json)
+    if df.empty:
+        return df
+    
+    # Add repo_id if provided
+    if repo_id is not None:
+        df["repo_id"] = repo_id
+    
+    # Rename id to deployment_id
+    if "id" in df.columns:
+        df = df.rename(columns={"id": "deployment_id"})
+    
+    # Extract creator ID
+    if "creator" in df.columns:
+        df["creator_id"] = df["creator"].apply(
+            lambda x: x.get("id") if isinstance(x, dict) and x else None
+        )
+    
+    # Convert timestamps
+    if "created_at" in df.columns:
+        df["created_at"] = pd.to_datetime(df["created_at"], utc=True)
+    if "updated_at" in df.columns:
+        df["updated_at"] = pd.to_datetime(df["updated_at"], utc=True)
+    
+    # Select columns
+    columns = ["deployment_id", "repo_id", "environment", "ref", "created_at", 
+               "updated_at", "creator_id", "task"]
+    available_cols = [col for col in columns if col in df.columns]
+    
+    return df[available_cols] if available_cols else df
+
+
+def build_fact_workflow_run(runs_json: List[dict], repo_id: Optional[int] = None) -> pd.DataFrame:
+    """Transform GitHub Actions workflow run data into fact table format."""
+    if not runs_json:
+        return pd.DataFrame()
+    
+    # Handle paginated response structure
+    if isinstance(runs_json, dict) and "workflow_runs" in runs_json:
+        runs_list = runs_json["workflow_runs"]
+    else:
+        runs_list = runs_json
+    
+    df = pd.DataFrame(runs_list)
+    if df.empty:
+        return df
+    
+    # Add repo_id if provided
+    if repo_id is not None:
+        df["repo_id"] = repo_id
+    
+    # Rename id to run_id
+    if "id" in df.columns:
+        df = df.rename(columns={"id": "run_id"})
+    
+    # Extract actor ID
+    if "triggering_actor" in df.columns:
+        df["triggering_actor_id"] = df["triggering_actor"].apply(
+            lambda x: x.get("id") if isinstance(x, dict) and x else None
+        )
+    
+    # Convert timestamps
+    timestamp_cols = ["created_at", "updated_at", "run_started_at"]
+    for col in timestamp_cols:
+        if col in df.columns:
+            df[col] = pd.to_datetime(df[col], utc=True)
+    
+    # Calculate duration if both timestamps exist
+    if "run_started_at" in df.columns and "updated_at" in df.columns:
+        df["duration_seconds"] = (
+            pd.to_datetime(df["updated_at"]) - pd.to_datetime(df["run_started_at"])
+        ).dt.total_seconds()
+    
+    # Select columns
+    columns = ["run_id", "workflow_id", "repo_id", "name", "status", "conclusion", 
+               "created_at", "run_started_at", "updated_at", "duration_seconds", 
+               "triggering_actor_id"]
+    available_cols = [col for col in columns if col in df.columns]
+    
+    return df[available_cols] if available_cols else df
+
+
 def transform_all(enterprise_slug: str, output_dir: str = "curated") -> Dict[str, int]:
     """
     Transform all data for an enterprise into curated analytics-ready tables.
@@ -654,16 +942,34 @@ def transform_all(enterprise_slug: str, output_dir: str = "curated") -> Dict[str
     all_issues = []
     all_code_scanning = []
     all_dependabot = []
+    all_teams = []
+    all_team_members = {}
+    all_deployments = []
+    all_workflow_runs = []
     
     # Create mapping of repo full_name to repo_id for lookups
     repo_id_map = {}
     
     for org_record in orgs_data if isinstance(orgs_data, list) else []:
         org_login = org_record.get("login")
+        org_id_val = org_record.get("id")
         if not org_login:
             continue
             
         logger.info(f"Processing organization: {org_login}")
+        
+        # Load team data
+        teams_data = _load_json(f"raw/orgs/{org_login}/teams.json")
+        if teams_data:
+            all_teams.extend(teams_data)
+            
+            # Load team members for each team
+            for team in teams_data:
+                team_slug = team.get("slug")
+                if team_slug:
+                    members = _load_json(f"raw/orgs/{org_login}/teams/{team_slug}_members.json")
+                    if members:
+                        all_team_members[team_slug] = members
         
         # Load repository data
         repos_data = _load_json(f"raw/orgs/{org_login}/repos.json")
@@ -716,6 +1022,22 @@ def transform_all(enterprise_slug: str, output_dir: str = "curated") -> Dict[str
                         alert["_repo_id"] = repo_id_val
                         alert["_repo_full_name"] = full_name
                     all_dependabot.extend(dep_data)
+                
+                # Load new data types
+                deployments_data = _load_json(f"raw/repos/{full_name}/deployments.json")
+                if deployments_data:
+                    for deploy in deployments_data:
+                        deploy["_repo_id"] = repo_id_val
+                    all_deployments.extend(deployments_data)
+                
+                workflow_runs_data = _load_json(f"raw/repos/{full_name}/workflow_runs.json")
+                if workflow_runs_data:
+                    # Handle both list and dict with workflow_runs key
+                    runs = workflow_runs_data.get("workflow_runs", workflow_runs_data) if isinstance(workflow_runs_data, dict) else workflow_runs_data
+                    for run in runs if isinstance(runs, list) else []:
+                        run["_repo_id"] = repo_id_val
+                    if isinstance(runs, list):
+                        all_workflow_runs.extend(runs)
     
     # Transform aggregated repository data
     if all_repos:
@@ -871,6 +1193,126 @@ def transform_all(enterprise_slug: str, output_dir: str = "curated") -> Dict[str
         logger.info(f"✓ Transformed {stats['fact_ghas_alert']} GHAS alert records")
     else:
         stats["fact_ghas_alert"] = 0
+    
+    # Transform teams
+    if all_teams:
+        # Get org_id from first team's organization (assuming single org for now)
+        first_org_id = orgs_data[0].get("id") if orgs_data and isinstance(orgs_data, list) else None
+        dim_team = build_dim_team(all_teams, org_id=first_org_id)
+        if not dim_team.empty:
+            dim_team.to_csv(f"{output_dir}/dim_team.csv", index=False)
+            stats["dim_team"] = len(dim_team)
+            logger.info(f"✓ Transformed {stats['dim_team']} team records")
+        else:
+            stats["dim_team"] = 0
+    else:
+        stats["dim_team"] = 0
+    
+    # Transform team-user bridge table
+    if all_teams and all_team_members:
+        bridge_team_user = build_bridge_team_user(all_teams, all_team_members)
+        if not bridge_team_user.empty:
+            bridge_team_user.to_csv(f"{output_dir}/bridge_team_user.csv", index=False)
+            stats["bridge_team_user"] = len(bridge_team_user)
+            logger.info(f"✓ Transformed {stats['bridge_team_user']} team-user relationships")
+        else:
+            stats["bridge_team_user"] = 0
+    else:
+        stats["bridge_team_user"] = 0
+    
+    # Transform deployments
+    if all_deployments:
+        deploy_by_repo = {}
+        for deploy in all_deployments:
+            repo_id = deploy.get("_repo_id")
+            if repo_id not in deploy_by_repo:
+                deploy_by_repo[repo_id] = []
+            deploy_by_repo[repo_id].append(deploy)
+        
+        all_fact_deploys = []
+        for repo_id, deploys in deploy_by_repo.items():
+            fact_deploy = build_fact_deployment(deploys, repo_id=repo_id)
+            if not fact_deploy.empty:
+                all_fact_deploys.append(fact_deploy)
+        
+        if all_fact_deploys:
+            fact_deployment = pd.concat(all_fact_deploys, ignore_index=True)
+            if "created_at" in fact_deployment.columns and not dim_date.empty:
+                fact_deployment["deploy_date"] = pd.to_datetime(fact_deployment["created_at"]).dt.date
+                fact_deployment = fact_deployment.merge(
+                    dim_date[["calendar_date", "date_id"]],
+                    left_on="deploy_date",
+                    right_on="calendar_date",
+                    how="left"
+                ).drop(columns=["deploy_date", "calendar_date"], errors="ignore")
+            
+            fact_deployment.to_csv(f"{output_dir}/fact_deployment.csv", index=False)
+            stats["fact_deployment"] = len(fact_deployment)
+            logger.info(f"✓ Transformed {stats['fact_deployment']} deployment records")
+        else:
+            stats["fact_deployment"] = 0
+    else:
+        stats["fact_deployment"] = 0
+    
+    # Transform workflow runs
+    if all_workflow_runs:
+        runs_by_repo = {}
+        for run in all_workflow_runs:
+            repo_id = run.get("_repo_id")
+            if repo_id not in runs_by_repo:
+                runs_by_repo[repo_id] = []
+            runs_by_repo[repo_id].append(run)
+        
+        all_fact_runs = []
+        for repo_id, runs in runs_by_repo.items():
+            fact_run = build_fact_workflow_run(runs, repo_id=repo_id)
+            if not fact_run.empty:
+                all_fact_runs.append(fact_run)
+        
+        if all_fact_runs:
+            fact_workflow_run = pd.concat(all_fact_runs, ignore_index=True)
+            if "created_at" in fact_workflow_run.columns and not dim_date.empty:
+                fact_workflow_run["run_date"] = pd.to_datetime(fact_workflow_run["created_at"]).dt.date
+                fact_workflow_run = fact_workflow_run.merge(
+                    dim_date[["calendar_date", "date_id"]],
+                    left_on="run_date",
+                    right_on="calendar_date",
+                    how="left"
+                ).drop(columns=["run_date", "calendar_date"], errors="ignore")
+            
+            fact_workflow_run.to_csv(f"{output_dir}/fact_workflow_run.csv", index=False)
+            stats["fact_workflow_run"] = len(fact_workflow_run)
+            logger.info(f"✓ Transformed {stats['fact_workflow_run']} workflow run records")
+        else:
+            stats["fact_workflow_run"] = 0
+    else:
+        stats["fact_workflow_run"] = 0
+    
+    # Build developer activity daily aggregations
+    logger.info("Building developer activity daily aggregations...")
+    if all_commits or all_prs or all_issues:
+        # Convert to DataFrames for processing
+        commits_df = pd.DataFrame(all_commits) if all_commits else pd.DataFrame()
+        prs_df = pd.DataFrame(all_prs) if all_prs else pd.DataFrame()
+        issues_df = pd.DataFrame(all_issues) if all_issues else pd.DataFrame()
+        
+        # Build commit fact first to get additions/deletions
+        if not commits_df.empty:
+            commits_df = build_fact_commit(all_commits)
+        if not prs_df.empty:
+            prs_df = build_fact_pr(all_prs)
+        if not issues_df.empty:
+            issues_df = build_fact_issue(all_issues)
+        
+        fact_dev_activity = build_fact_developer_activity_daily(commits_df, prs_df, issues_df)
+        if not fact_dev_activity.empty:
+            fact_dev_activity.to_csv(f"{output_dir}/fact_developer_activity_daily.csv", index=False)
+            stats["fact_developer_activity_daily"] = len(fact_dev_activity)
+            logger.info(f"✓ Built {stats['fact_developer_activity_daily']} developer activity records")
+        else:
+            stats["fact_developer_activity_daily"] = 0
+    else:
+        stats["fact_developer_activity_daily"] = 0
     
     # Print summary
     logger.info("\n" + "=" * 60)

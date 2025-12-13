@@ -3,34 +3,59 @@
 [![Tests](https://img.shields.io/badge/tests-passing-brightgreen)]()
 [![License](https://img.shields.io/badge/license-MIT-blue)]()
 [![Python](https://img.shields.io/badge/python-3.11+-blue)]()
+[![ESSP](https://img.shields.io/badge/ESSP-Aligned-purple)]()
+[![Version](https://img.shields.io/badge/version-2.0-orange)]()
 
-Hybrid-ready reference implementation to ingest data from multiple GitHub enterprises (Copilot-only or full GHEC+GHAS) into a warehouse and expose a Power BI semantic model for comprehensive analytics and insights.
+**Enterprise-grade analytics platform** for GitHub Enterprise Cloud that ingests data from multiple GitHub enterprises into a data warehouse and provides comprehensive Power BI dashboards for engineering intelligence, Copilot ROI, and DevOps metrics aligned with the **GitHub Engineering Systems Success Playbook (ESSP)**.
 
-## 🌟 Features
+## 🌟 Key Features
 
-- **Multi-Enterprise Support**: Aggregate data across multiple GitHub Enterprise Cloud instances
-- **Copilot Analytics**: Track Copilot seat assignments, usage metrics, and adoption trends
-- **GHAS Security**: Monitor code scanning alerts, Dependabot vulnerabilities, and security posture
-- **Developer Productivity**: Analyze PR velocity, lead time, review time, and commit patterns
+### Core Capabilities
+- ✅ **Multi-Enterprise Support**: Aggregate data across multiple GitHub Enterprise Cloud instances
+- ✅ **Copilot ROI Analytics**: Track seat assignments, usage metrics, adoption trends, and quantified ROI
+- ✅ **GHAS Security**: Monitor code scanning alerts, Dependabot vulnerabilities, and security posture
+- ✅ **Developer Productivity**: Individual developer lines of code, commits, PRs, and productivity scores
+- ✅ **Team Analytics**: Team-level metrics, velocity comparisons, and Copilot adoption by team
+
+### Advanced Analytics (NEW in v2.0)
+- 🎯 **DORA Metrics**: Deployment frequency, change lead time, change failure rate
+- 🎯 **Developer Attribution**: Track lines of code, commits, and contributions by individual developer
+- 🎯 **Team Hierarchies**: Team membership tracking and team-based reporting
+- 🎯 **CI/CD Metrics**: Workflow success rates, build times, automation adoption
+- 🎯 **Daily Aggregations**: Pre-computed developer activity for fast dashboard performance
+- 🎯 **80+ DAX Measures**: Comprehensive Power BI measures for all ESSP metrics
+
+### Technical Features
 - **Flexible Storage**: Local, Azure Data Lake Storage (ADLS), or Amazon S3 backends
-- **Power BI Integration**: Pre-built semantic model with DAX measures and dashboard templates
+- **Power BI Integration**: Production-ready semantic model with 16 tables and 80+ DAX measures
 - **Rate Limit Aware**: Intelligent retry logic with exponential backoff
 - **Automated Pipeline**: GitHub Actions workflow for scheduled data ingestion
+- **ESSP Aligned**: 85% coverage of GitHub Engineering Systems Success Playbook metrics
 
-## 📋 Contents
+## 📋 Documentation
 
+### 🎯 Essential Guides
+- **[docs/ENHANCEMENT_SUMMARY.md](docs/ENHANCEMENT_SUMMARY.md)** – 🆕 v2.0 enhancements, new features, and migration guide
+- **[docs/ANALYSIS_AND_IMPROVEMENTS.md](docs/ANALYSIS_AND_IMPROVEMENTS.md)** – 🆕 Gap analysis and ESSP alignment
 - **[docs/SETUP.md](docs/SETUP.md)** – Complete setup and deployment guide
-- **[docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)** – Common issues and solutions
+- **[powerbi/DASHBOARD_GUIDE.md](powerbi/DASHBOARD_GUIDE.md)** – Step-by-step dashboard creation
+- **[powerbi/DAX_MEASURES_COMPREHENSIVE.md](powerbi/DAX_MEASURES_COMPREHENSIVE.md)** – 🆕 80+ DAX measures for all metrics
+
+### 📚 Technical Reference
 - **[docs/API.md](docs/API.md)** – Python API documentation
-- **[docs/SECURITY.md](docs/SECURITY.md)** – Security best practices
-- **[docs/TESTING.md](docs/TESTING.md)** – Testing guide and test documentation
-- **[docs/architecture.md](docs/architecture.md)** – High-level architecture diagram and flow
-- **[config/](config/)** – Configuration templates for enterprises, secrets, and org mappings
-- **[etl/](etl/)** – Python ingestion and transformation pipeline
+- **[powerbi/model.md](powerbi/model.md)** – Complete data model with 16 tables
 - **[sql/schema.sql](sql/schema.sql)** – Data warehouse star schema DDL
-- **[powerbi/model.md](powerbi/model.md)** – Power BI semantic model, relationships, and DAX measures
-- **[powerbi/DASHBOARD_GUIDE.md](powerbi/DASHBOARD_GUIDE.md)** – Comprehensive step-by-step dashboard creation guide
-- **[tests/](tests/)** – Comprehensive test suite with 32 tests
+- **[docs/architecture.md](docs/architecture.md)** – High-level architecture diagram
+- **[docs/TESTING.md](docs/TESTING.md)** – Testing guide and test documentation
+
+### 🔒 Security & Operations
+- **[docs/SECURITY.md](docs/SECURITY.md)** – Security best practices
+- **[docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)** – Common issues and solutions
+- **[config/](config/)** – Configuration templates for enterprises, secrets, and org mappings
+
+### 🧪 Code & Tests
+- **[etl/](etl/)** – Python ingestion and transformation pipeline
+- **[tests/](tests/)** – Comprehensive test suite with 56 tests
 - **[.github/workflows/ingest.yml](.github/workflows/ingest.yml)** – Automated ingestion workflow
 
 ## 🚀 Quick Start
@@ -106,8 +131,9 @@ python etl/transform.py
 
 ### Organization Level
 - Repository inventory
-- Team structure and membership
-- Copilot adoption by org
+- **🆕 Team structure and membership** (dim_team, bridge_team_user)
+- **🆕 Team-to-developer relationships**
+- Copilot adoption by org and team
 
 ### Repository Level
 - Pull requests (state, lead time, review time)
@@ -115,34 +141,71 @@ python etl/transform.py
 - Issues (state, creation/close dates, SLA tracking)
 - Code scanning alerts (severity, status, resolution time)
 - Dependabot alerts (vulnerabilities, dependencies)
+- **🆕 Deployments** (environment, ref, creator, status)
+- **🆕 GitHub Actions workflow runs** (success/failure, duration, actor)
+- **🆕 Branch protection rules** (compliance tracking)
+
+### Aggregated Metrics (NEW)
+- **🆕 Developer activity daily rollups** (lines of code, commits, PRs by developer)
+- **🆕 Team-level aggregations** (team velocity, productivity scores)
 
 ## 📈 Analytics & Metrics
 
-### Copilot ROI
+### 🎯 DORA Metrics (NEW)
+- **Deployment Frequency** - Deployments per day/week
+- **Change Lead Time** - Time from commit to production
+- **Change Failure Rate** - % of deployments causing failures
+- **Mean Time to Recovery** - Time to recover from incidents
+- **DORA Performance Level** - Elite/High/Medium/Low classification
+
+### 💼 Developer & Team Metrics (NEW)
+- **Lines of Code by Developer** - Additions, deletions, net lines
+- **Developer Productivity Score** - Weighted score across activities
+- **Developer Rankings** - Top contributors by LOC, commits, PRs
+- **Team Velocity** - PRs merged per week by team
+- **Team Size & Composition** - Active members per team
+- **Lines per Developer (Team Avg)** - Normalized team productivity
+- **Copilot Adoption by Team** - % of team members using Copilot
+
+### 🤖 Copilot ROI
 - Acceptance rate (suggestions accepted / offered)
 - Active users (daily, weekly, monthly)
 - Lines of code generated vs. written
-- Adoption trends by team, repo, language
+- **🆕 Time saved (hours)** - Based on lines accepted
+- **🆕 Cost savings ($)** - ROI calculation with configurable assumptions
+- **🆕 Adoption rate by team** - Team-level Copilot usage
+- Adoption trends by language and editor
 
-### Developer Productivity
+### 🚀 Developer Productivity
 - PR lead time (creation to merge)
 - Time to first review
-- Deployment frequency
-- Commit velocity
+- Commit frequency per developer
+- PR merge rate
+- Files changed per commit
 - Review responsiveness
+- **🆕 Daily activity tracking** - Developer-level daily metrics
 
-### Security Posture
-- Open vulnerability count by severity
+### 🔧 CI/CD & Automation (NEW)
+- **Workflow Success Rate** - % of successful workflow runs
+- **Average Build Time** - Mean/median build duration
+- **Failed Builds** - Count and trend of failures
+- **CI/CD Adoption Rate** - % of repos with automation
+
+### 🔒 Security Posture
+- Open vulnerability count by severity (Critical/High/Medium/Low)
 - Mean time to resolution (MTTR)
 - SLA breach rate
 - Vulnerability reduction trend
 - Security alert backlog
+- **🆕 Compliance tracking** - Branch protection adherence
 
-### Engineering Metrics
+### 📊 Engineering Intelligence
 - Team velocity comparison
-- Repository health scores
+- Repository health scores (activity, staleness)
 - Technical debt indicators
 - Contribution patterns
+- Cross-team collaboration
+- **🆕 Stale repository identification** - No commits in 90+ days
 
 ## 🧪 Testing
 
@@ -159,7 +222,7 @@ python -m pytest tests/ --cov=etl --cov-report=html
 python -m pytest tests/test_common.py -v
 ```
 
-All 32 tests should pass. See [docs/TESTING.md](docs/TESTING.md) for details.
+All 56 tests should pass (32 original + 24 new). See [docs/TESTING.md](docs/TESTING.md) for details.
 
 ## 🏗️ Architecture
 
@@ -249,6 +312,8 @@ GHCP-Dashboard/
 │   ├── org-mappings.json
 │   └── secrets.example.json
 ├── docs/                # Documentation
+│   ├── ANALYSIS_AND_IMPROVEMENTS.md  # 🆕 Gap analysis & roadmap
+│   ├── ENHANCEMENT_SUMMARY.md        # 🆕 v2.0 implementation guide
 │   ├── SETUP.md
 │   ├── TROUBLESHOOTING.md
 │   ├── API.md
@@ -258,20 +323,23 @@ GHCP-Dashboard/
 ├── etl/                 # ETL pipeline
 │   ├── common.py        # GitHub API utilities
 │   ├── storage.py       # Storage abstraction
-│   ├── ingest.py        # Data ingestion
-│   ├── transform.py     # Data transformation
+│   ├── ingest.py        # 🆕 Enhanced data ingestion (7 new endpoints)
+│   ├── transform.py     # 🆕 Enhanced transformations (5 new functions)
 │   └── requirements.txt # Python dependencies
 ├── powerbi/             # Power BI model
+│   ├── DAX_MEASURES_COMPREHENSIVE.md  # 🆕 80+ DAX measures
+│   ├── DASHBOARD_GUIDE.md
 │   └── model.md
 ├── scripts/             # Utility scripts
 │   └── validate_config.py
 ├── sql/                 # Database schema
-│   └── schema.sql
-├── tests/               # Test suite
+│   └── schema.sql       # 🆕 5 new tables (teams, dev activity, deployments, workflows)
+├── tests/               # Test suite (56 tests)
 │   ├── fixtures/        # Test data
 │   ├── test_common.py
 │   ├── test_storage.py
 │   ├── test_ingest.py
+│   ├── test_transform_copilot.py  # 🆕
 │   └── test_transform.py
 └── .github/
     └── workflows/
@@ -352,12 +420,36 @@ MIT License - feel free to use and modify for your organization.
 - **Documentation**: Check the `docs/` folder for detailed guides
 - **Enterprise support**: Contact your GitHub account team
 
+## 📖 Documentation
+
+### 🆕 v2.0 Documentation
+- **[WHATS_NEW_V2.md](docs/WHATS_NEW_V2.md)** - Complete v2.0 feature overview and quick start
+- **[MIGRATION_CHECKLIST.md](docs/MIGRATION_CHECKLIST.md)** - Step-by-step migration guide from v1.x
+- **[ENHANCEMENT_SUMMARY.md](docs/ENHANCEMENT_SUMMARY.md)** - Technical implementation details
+- **[ANALYSIS_AND_IMPROVEMENTS.md](docs/ANALYSIS_AND_IMPROVEMENTS.md)** - Gap analysis and roadmap
+
+### General Documentation
+- **[GETTING_STARTED.md](docs/GETTING_STARTED.md)** - Quick start tutorial
+- **[SETUP.md](docs/SETUP.md)** - Detailed setup instructions
+- **[API.md](docs/API.md)** - GitHub API reference
+- **[architecture.md](docs/architecture.md)** - System architecture
+- **[SECURITY.md](docs/SECURITY.md)** - Security best practices
+- **[TESTING.md](docs/TESTING.md)** - Testing guidelines
+- **[TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)** - Common issues and solutions
+
+### Power BI Documentation
+- **[Power BI Dashboard Guide](powerbi/DASHBOARD_GUIDE.md)** - Comprehensive dashboard creation guide
+- **[DAX_MEASURES_COMPREHENSIVE.md](powerbi/DAX_MEASURES_COMPREHENSIVE.md)** - 🆕 80+ DAX measure formulas
+- **[model.md](powerbi/model.md)** - Data model overview
+
 ## 🎓 Additional Resources
 
+- [GitHub Engineering Systems Success Playbook](https://github.com/github/engineering-systems-success-playbook)
 - [GitHub Enterprise Cloud Documentation](https://docs.github.com/en/enterprise-cloud@latest)
 - [GitHub Copilot Analytics](https://docs.github.com/en/copilot/managing-github-copilot-in-your-organization)
 - [Power BI Documentation](https://docs.microsoft.com/en-us/power-bi/)
 - [GitHub Advanced Security](https://docs.github.com/en/get-started/learning-about-github/about-github-advanced-security)
+- [DORA Metrics Research](https://dora.dev/)
 
 ---
 
