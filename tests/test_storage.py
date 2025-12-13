@@ -3,6 +3,7 @@ import json
 from unittest.mock import Mock, patch
 
 import pytest
+from cryptography.fernet import Fernet
 
 from etl.storage import put_raw
 
@@ -123,3 +124,52 @@ class TestPutRaw:
         stored_data = json.loads(test_path.read_text())
         assert stored_data == test_data
         assert len(stored_data["enterprise"]["orgs"]) == 2
+
+    @pytest.mark.unit
+    def test_local_storage_with_encryption(self, tmp_path):
+        """Test storing data locally with encryption."""
+        test_data = {"id": 123, "name": "test", "secret": "sensitive_data"}
+        test_path = tmp_path / "encrypted" / "data.json"
+        encryption_key = Fernet.generate_key()
+        
+        put_raw(str(test_path), test_data, backend="local", encryption_key=encryption_key)
+        
+        assert test_path.exists()
+        # Verify data is encrypted (not plain text)
+        raw_bytes = test_path.read_bytes()
+        assert b"sensitive_data" not in raw_bytes
+        
+        # Verify we can decrypt it
+        fernet = Fernet(encryption_key)
+        decrypted_data = fernet.decrypt(raw_bytes)
+        stored_data = json.loads(decrypted_data.decode("utf-8"))
+        assert stored_data == test_data
+
+    @pytest.mark.unit
+    def test_local_storage_with_encryption_string_key(self, tmp_path):
+        """Test storing data locally with encryption using string key."""
+        test_data = {"id": 456, "name": "test2"}
+        test_path = tmp_path / "encrypted2" / "data.json"
+        encryption_key = Fernet.generate_key().decode()  # Use string key
+        
+        put_raw(str(test_path), test_data, backend="local", encryption_key=encryption_key)
+        
+        assert test_path.exists()
+        # Verify we can decrypt it
+        fernet = Fernet(encryption_key.encode())
+        decrypted_data = fernet.decrypt(test_path.read_bytes())
+        stored_data = json.loads(decrypted_data.decode("utf-8"))
+        assert stored_data == test_data
+
+    @pytest.mark.unit
+    def test_local_storage_without_encryption_still_works(self, tmp_path):
+        """Test storing data locally without encryption still works (backward compatibility)."""
+        test_data = {"id": 789, "name": "test3"}
+        test_path = tmp_path / "unencrypted" / "data.json"
+        
+        put_raw(str(test_path), test_data, backend="local")
+        
+        assert test_path.exists()
+        # Verify data is plain text (not encrypted)
+        stored_data = json.loads(test_path.read_text())
+        assert stored_data == test_data
