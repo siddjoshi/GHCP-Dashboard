@@ -342,71 +342,31 @@ ls -lh curated/
 
 ## Power BI Setup
 
-### 1. Import Data
+**📘 For comprehensive step-by-step instructions, see [powerbi/DASHBOARD_GUIDE.md](../powerbi/DASHBOARD_GUIDE.md)**
 
-**Option A: From Local Files**
-1. Open Power BI Desktop
-2. Get Data → Text/CSV
-3. Import `curated/*.csv` files
-4. Load into Power BI
+### Quick Start
 
-**Option B: From Azure SQL/Synapse**
-1. Load curated CSVs into SQL tables using `sql/schema.sql`
-2. In Power BI Desktop: Get Data → Azure SQL Database
-3. Connect to your database
-4. Import tables
+1. **Import Data**
+   - **Option A**: Import `curated/*.csv` files (Get Data → Text/CSV)
+   - **Option B**: Connect to Azure SQL Database (if you've loaded data to SQL)
 
-### 2. Create Relationships
+2. **Create Relationships**
+   - Follow the complete relationship matrix in [powerbi/model.md](../powerbi/model.md)
+   - See [DASHBOARD_GUIDE.md](../powerbi/DASHBOARD_GUIDE.md#creating-relationships) for detailed instructions
 
-Follow the model definition in `powerbi/model.md`:
+3. **Add DAX Measures**
+   - Copy measures from [powerbi/model.md](../powerbi/model.md#dax-measures)
+   - All measures include descriptions and usage notes
 
-1. Go to Model view
-2. Create relationships:
-   - `dim_enterprise[ent_id]` → `dim_org[ent_id]` (1:many)
-   - `dim_org[org_id]` → `dim_repo[org_id]` (1:many)
-   - `dim_repo[repo_id]` → `fact_pr[repo_id]` (1:many)
-   - `dim_user[user_id]` → `fact_pr[author_id]` (1:many)
-   - `dim_date[date_id]` → `fact_copilot_usage[date_id]` (1:many)
+4. **Create Dashboards**
+   - **Executive Dashboard**: See [DASHBOARD_GUIDE.md - Executive Dashboard](../powerbi/DASHBOARD_GUIDE.md#executive-dashboard)
+   - **Engineering Manager Dashboard**: See [DASHBOARD_GUIDE.md - Engineering Manager Dashboard](../powerbi/DASHBOARD_GUIDE.md#engineering-manager-dashboard)
+   - **Developer Dashboard**: See [DASHBOARD_GUIDE.md - Developer Dashboard](../powerbi/DASHBOARD_GUIDE.md#developer-dashboard)
 
-### 3. Add DAX Measures
-
-Copy measures from `powerbi/model.md`, for example:
-
-```dax
-PR Lead Time (hrs) = AVERAGEX(fact_pr, fact_pr[lead_time_hours])
-
-Copilot Acceptance Rate = DIVIDE(SUM(fact_copilot_usage[suggestions_accepted]), SUM(fact_copilot_usage[suggestions_offered]))
-```
-
-### 4. Create Reports
-
-Build dashboards for different audiences:
-
-**Executive Dashboard:**
-- Enterprise comparison
-- Copilot ROI metrics
-- Security posture overview
-- Productivity trends
-
-**Engineering Manager Dashboard:**
-- Team velocity (PRs, commits)
-- Lead time and cycle time
-- Copilot adoption by team/repo
-- GHAS alert trends
-
-**Developer Dashboard:**
-- Personal Copilot usage
-- PR statistics and benchmarks
-- Review responsiveness
-- Contribution trends
-
-### 5. Deploy to Power BI Service
-
-1. Sign in to Power BI Service
-2. Publish from Power BI Desktop
-3. Configure refresh schedule
-4. Set up Row-Level Security (RLS) if needed
-5. Share with stakeholders
+5. **Configure Security & Refresh**
+   - Set up Row-Level Security: [DASHBOARD_GUIDE.md - RLS](../powerbi/DASHBOARD_GUIDE.md#row-level-security-rls)
+   - Configure Incremental Refresh: [DASHBOARD_GUIDE.md - Incremental Refresh](../powerbi/DASHBOARD_GUIDE.md#incremental-refresh)
+   - Publish and Share: [DASHBOARD_GUIDE.md - Publishing](../powerbi/DASHBOARD_GUIDE.md#publishing-and-sharing)
 
 ## GitHub Actions Automation
 

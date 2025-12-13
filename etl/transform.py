@@ -97,22 +97,65 @@ def build_fact_pr(prs_json: List[dict]):
     df = pd.DataFrame(prs_json)
     if df.empty:
         return df
+    
+    # Extract repository ID from metadata (added in transform_all) or from PR structure
+    if "_repo_id" in df.columns:
+        df["repo_id"] = df["_repo_id"]
+    elif "head" in df.columns:
+        df["repo_id"] = df["head"].apply(
+            lambda x: x.get("repo", {}).get("id") if isinstance(x, dict) and x.get("repo") else None
+        )
+    elif "base" in df.columns:
+        df["repo_id"] = df["base"].apply(
+            lambda x: x.get("repo", {}).get("id") if isinstance(x, dict) and x.get("repo") else None
+        )
+    
+    # Extract author ID from user object
+    if "user" in df.columns:
+        df["author_id"] = df["user"].apply(
+            lambda x: x.get("id") if isinstance(x, dict) and x else None
+        )
+    
+    # Extract first review time (from timeline events if available)
+    # Note: This would require additional API calls to get PR reviews
+    # For now, we'll calculate review_time_hours as time from created to merged
+    # In production, you'd fetch PR reviews separately
+    
+    # Convert timestamps
     df["created_at"] = pd.to_datetime(df["created_at"], utc=True)
     df["merged_at"] = pd.to_datetime(df["merged_at"], utc=True)
     df["closed_at"] = pd.to_datetime(df["closed_at"], utc=True)
+    
+    # Calculate lead time (creation to merge)
     df["lead_time_hours"] = (df["merged_at"] - df["created_at"]).dt.total_seconds() / 3600
-    return df[
-        [
-            "id",
-            "number",
-            "state",
-            "user",
-            "created_at",
-            "merged_at",
-            "closed_at",
-            "lead_time_hours",
-        ]
+    
+    # Calculate review time (approximation: time from created to merged)
+    # In production, replace with actual first review time
+    df["review_time_hours"] = df["lead_time_hours"]
+    
+    # Calculate merge time (time from last commit to merge, approximated as lead time)
+    df["merge_time_hours"] = df["lead_time_hours"]
+    
+    # Rename id to pr_id
+    if "id" in df.columns:
+        df = df.rename(columns={"id": "pr_id"})
+    
+    # Select columns matching schema
+    columns = [
+        "pr_id",
+        "repo_id",
+        "author_id",
+        "created_at",
+        "merged_at",
+        "closed_at",
+        "review_time_hours",
+        "lead_time_hours",
+        "merge_time_hours",
+        "state",
     ]
+    available_cols = [col for col in columns if col in df.columns]
+    
+    return df[available_cols] if available_cols else df
 
 
 def build_dim_enterprise(enterprise_json: Dict[str, Any]) -> pd.DataFrame:
@@ -325,7 +368,7 @@ def build_fact_copilot_usage(usage_json: List[dict], ent_id: Optional[int] = Non
     return df
 
 
-def build_fact_commit(commits_json: List[dict]) -> pd.DataFrame:
+def build_fact_commit(commits_json: List[dict], repo_id: Optional[int] = None) -> pd.DataFrame:
     """Transform commit data into fact table format."""
     if not commits_json:
         return pd.DataFrame()
@@ -333,6 +376,13 @@ def build_fact_commit(commits_json: List[dict]) -> pd.DataFrame:
     df = pd.DataFrame(commits_json)
     if df.empty:
         return df
+    
+    # Extract repository ID (commits API response doesn't include repo, so we pass it)
+    if repo_id is not None:
+        df["repo_id"] = repo_id
+    elif "url" in df.columns:
+        # Try to extract from URL if available
+        df["repo_id"] = None  # Will be populated during transform_all
     
     # Extract author information
     if "author" in df.columns:
@@ -362,13 +412,13 @@ def build_fact_commit(commits_json: List[dict]) -> pd.DataFrame:
         df["files_changed"] = df["stats"].apply(lambda x: x.get("total", 0) if isinstance(x, dict) else 0)
     
     # Select available columns
-    columns = ["commit_sha", "author_id", "committed_at", "files_changed", "additions", "deletions"]
+    columns = ["commit_sha", "repo_id", "author_id", "committed_at", "files_changed", "additions", "deletions"]
     available_cols = [col for col in columns if col in df.columns]
     
     return df[available_cols] if available_cols else df
 
 
-def build_fact_issue(issues_json: List[dict]) -> pd.DataFrame:
+def build_fact_issue(issues_json: List[dict], repo_id: Optional[int] = None) -> pd.DataFrame:
     """Transform issue data into fact table format."""
     if not issues_json:
         return pd.DataFrame()
@@ -380,6 +430,13 @@ def build_fact_issue(issues_json: List[dict]) -> pd.DataFrame:
     # Filter out pull requests (issues API includes PRs)
     if "pull_request" in df.columns:
         df = df[df["pull_request"].isna()]
+    
+    # Extract repository ID (issues API response includes repository_url)
+    if repo_id is not None:
+        df["repo_id"] = repo_id
+    elif "repository_url" in df.columns:
+        # Extract from URL if available (format: https://api.github.com/repos/org/repo)
+        df["repo_id"] = None  # Will be populated during transform_all
     
     # Rename id to issue_id
     if "id" in df.columns:
@@ -421,13 +478,13 @@ def build_fact_issue(issues_json: List[dict]) -> pd.DataFrame:
         df["sla_breached"] = False
     
     # Select available columns
-    columns = ["issue_id", "author_id", "state", "created_at", "closed_at", "sla_breached"]
+    columns = ["issue_id", "repo_id", "author_id", "state", "created_at", "closed_at", "sla_breached"]
     available_cols = [col for col in columns if col in df.columns]
     
     return df[available_cols] if available_cols else df
 
 
-def build_fact_ghas_alert(alerts_json: List[dict], alert_type: str = "code_scanning") -> pd.DataFrame:
+def build_fact_ghas_alert(alerts_json: List[dict], alert_type: str = "code_scanning", repo_id: Optional[int] = None) -> pd.DataFrame:
     """Transform GHAS (code scanning or Dependabot) alerts into fact table format."""
     if not alerts_json:
         return pd.DataFrame()
@@ -435,6 +492,15 @@ def build_fact_ghas_alert(alerts_json: List[dict], alert_type: str = "code_scann
     df = pd.DataFrame(alerts_json)
     if df.empty:
         return df
+    
+    # Extract repository ID
+    if repo_id is not None:
+        df["repo_id"] = repo_id
+    elif "repository" in df.columns:
+        # Extract from nested repository object if available
+        df["repo_id"] = df["repository"].apply(
+            lambda x: x.get("id") if isinstance(x, dict) and x else None
+        )
     
     # Rename number to alert_id and add type prefix
     if "number" in df.columns:
@@ -558,13 +624,23 @@ def transform_all(enterprise_slug: str, output_dir: str = "curated") -> Dict[str
     copilot_usage_data = _load_json(f"raw/enterprise/{enterprise_slug}/copilot_usage.json")
     fact_copilot_usage = build_fact_copilot_usage(copilot_usage_data, ent_id)
     if not fact_copilot_usage.empty:
+        # Add date_id for proper date filtering (fact_copilot_usage has "date" column)
+        if "date" in fact_copilot_usage.columns and not dim_date.empty:
+            fact_copilot_usage["usage_date"] = pd.to_datetime(fact_copilot_usage["date"]).dt.date
+            fact_copilot_usage = fact_copilot_usage.merge(
+                dim_date[["calendar_date", "date_id"]],
+                left_on="usage_date",
+                right_on="calendar_date",
+                how="left"
+            ).drop(columns=["usage_date", "calendar_date"], errors="ignore")
+        
         fact_copilot_usage.to_csv(f"{output_dir}/fact_copilot_usage.csv", index=False)
         stats["fact_copilot_usage"] = len(fact_copilot_usage)
         logger.info(f"✓ Transformed {stats['fact_copilot_usage']} Copilot usage records")
     else:
         stats["fact_copilot_usage"] = 0
     
-    # Build date dimension
+    # Build date dimension first (needed for date_id mapping)
     dim_date = build_dim_date()
     if not dim_date.empty:
         dim_date.to_csv(f"{output_dir}/dim_date.csv", index=False)
@@ -579,6 +655,9 @@ def transform_all(enterprise_slug: str, output_dir: str = "curated") -> Dict[str
     all_code_scanning = []
     all_dependabot = []
     
+    # Create mapping of repo full_name to repo_id for lookups
+    repo_id_map = {}
+    
     for org_record in orgs_data if isinstance(orgs_data, list) else []:
         org_login = org_record.get("login")
         if not org_login:
@@ -590,29 +669,52 @@ def transform_all(enterprise_slug: str, output_dir: str = "curated") -> Dict[str
         repos_data = _load_json(f"raw/orgs/{org_login}/repos.json")
         if repos_data:
             all_repos.extend(repos_data)
+            # Build repo_id mapping
+            for repo in repos_data:
+                full_name = repo.get("full_name")
+                repo_id_val = repo.get("id")
+                if full_name and repo_id_val:
+                    repo_id_map[full_name] = repo_id_val
             
             # Process each repository
             for repo in repos_data:
                 full_name = repo.get("full_name")
+                repo_id_val = repo.get("id")
                 if not full_name:
                     continue
                 
-                # Load and collect repo-level data
+                # Load and collect repo-level data with repo_id context
                 prs_data = _load_json(f"raw/repos/{full_name}/pulls.json")
                 commits_data = _load_json(f"raw/repos/{full_name}/commits.json")
                 issues_data = _load_json(f"raw/repos/{full_name}/issues.json")
                 cs_data = _load_json(f"raw/repos/{full_name}/code_scanning_alerts.json")
                 dep_data = _load_json(f"raw/repos/{full_name}/dependabot_alerts.json")
                 
+                # Add repo_id metadata to each record for later processing
                 if prs_data:
+                    for pr in prs_data:
+                        pr["_repo_id"] = repo_id_val
+                        pr["_repo_full_name"] = full_name
                     all_prs.extend(prs_data)
                 if commits_data:
+                    for commit in commits_data:
+                        commit["_repo_id"] = repo_id_val
+                        commit["_repo_full_name"] = full_name
                     all_commits.extend(commits_data)
                 if issues_data:
+                    for issue in issues_data:
+                        issue["_repo_id"] = repo_id_val
+                        issue["_repo_full_name"] = full_name
                     all_issues.extend(issues_data)
                 if cs_data:
+                    for alert in cs_data:
+                        alert["_repo_id"] = repo_id_val
+                        alert["_repo_full_name"] = full_name
                     all_code_scanning.extend(cs_data)
                 if dep_data:
+                    for alert in dep_data:
+                        alert["_repo_id"] = repo_id_val
+                        alert["_repo_full_name"] = full_name
                     all_dependabot.extend(dep_data)
     
     # Transform aggregated repository data
@@ -628,6 +730,20 @@ def transform_all(enterprise_slug: str, output_dir: str = "curated") -> Dict[str
     if all_prs:
         fact_pr = build_fact_pr(all_prs)
         if not fact_pr.empty:
+            # Extract repo_id from metadata if not already extracted
+            if "repo_id" not in fact_pr.columns or fact_pr["repo_id"].isna().all():
+                fact_pr["repo_id"] = pd.Series([pr.get("_repo_id") for pr in all_prs[:len(fact_pr)]])
+            
+            # Add date_id for date filtering
+            if "created_at" in fact_pr.columns and not dim_date.empty:
+                fact_pr["created_date"] = pd.to_datetime(fact_pr["created_at"]).dt.date
+                fact_pr = fact_pr.merge(
+                    dim_date[["calendar_date", "date_id"]],
+                    left_on="created_date",
+                    right_on="calendar_date",
+                    how="left"
+                ).drop(columns=["created_date", "calendar_date"], errors="ignore")
+            
             fact_pr.to_csv(f"{output_dir}/fact_pr.csv", index=False)
             stats["fact_pr"] = len(fact_pr)
             logger.info(f"✓ Transformed {stats['fact_pr']} pull request records")
@@ -638,8 +754,32 @@ def transform_all(enterprise_slug: str, output_dir: str = "curated") -> Dict[str
     
     # Transform commits
     if all_commits:
-        fact_commit = build_fact_commit(all_commits)
-        if not fact_commit.empty:
+        # Group commits by repo_id for efficient processing
+        commits_by_repo = {}
+        for commit in all_commits:
+            repo_id = commit.get("_repo_id")
+            if repo_id not in commits_by_repo:
+                commits_by_repo[repo_id] = []
+            commits_by_repo[repo_id].append(commit)
+        
+        all_fact_commits = []
+        for repo_id, commits in commits_by_repo.items():
+            fact_commit = build_fact_commit(commits, repo_id=repo_id)
+            if not fact_commit.empty:
+                all_fact_commits.append(fact_commit)
+        
+        if all_fact_commits:
+            fact_commit = pd.concat(all_fact_commits, ignore_index=True)
+            # Add date_id for date filtering
+            if "committed_at" in fact_commit.columns and not dim_date.empty:
+                fact_commit["committed_date"] = pd.to_datetime(fact_commit["committed_at"]).dt.date
+                fact_commit = fact_commit.merge(
+                    dim_date[["calendar_date", "date_id"]],
+                    left_on="committed_date",
+                    right_on="calendar_date",
+                    how="left"
+                ).drop(columns=["committed_date", "calendar_date"], errors="ignore")
+            
             fact_commit.to_csv(f"{output_dir}/fact_commit.csv", index=False)
             stats["fact_commit"] = len(fact_commit)
             logger.info(f"✓ Transformed {stats['fact_commit']} commit records")
@@ -650,8 +790,32 @@ def transform_all(enterprise_slug: str, output_dir: str = "curated") -> Dict[str
     
     # Transform issues
     if all_issues:
-        fact_issue = build_fact_issue(all_issues)
-        if not fact_issue.empty:
+        # Group issues by repo_id
+        issues_by_repo = {}
+        for issue in all_issues:
+            repo_id = issue.get("_repo_id")
+            if repo_id not in issues_by_repo:
+                issues_by_repo[repo_id] = []
+            issues_by_repo[repo_id].append(issue)
+        
+        all_fact_issues = []
+        for repo_id, issues in issues_by_repo.items():
+            fact_issue = build_fact_issue(issues, repo_id=repo_id)
+            if not fact_issue.empty:
+                all_fact_issues.append(fact_issue)
+        
+        if all_fact_issues:
+            fact_issue = pd.concat(all_fact_issues, ignore_index=True)
+            # Add date_id for date filtering
+            if "created_at" in fact_issue.columns and not dim_date.empty:
+                fact_issue["created_date"] = pd.to_datetime(fact_issue["created_at"]).dt.date
+                fact_issue = fact_issue.merge(
+                    dim_date[["calendar_date", "date_id"]],
+                    left_on="created_date",
+                    right_on="calendar_date",
+                    how="left"
+                ).drop(columns=["created_date", "calendar_date"], errors="ignore")
+            
             fact_issue.to_csv(f"{output_dir}/fact_issue.csv", index=False)
             stats["fact_issue"] = len(fact_issue)
             logger.info(f"✓ Transformed {stats['fact_issue']} issue records")
@@ -663,17 +827,45 @@ def transform_all(enterprise_slug: str, output_dir: str = "curated") -> Dict[str
     # Transform GHAS alerts
     all_alerts = []
     if all_code_scanning:
-        cs_alerts = build_fact_ghas_alert(all_code_scanning, "code_scanning")
-        if not cs_alerts.empty:
-            all_alerts.append(cs_alerts)
+        # Group by repo_id
+        cs_by_repo = {}
+        for alert in all_code_scanning:
+            repo_id = alert.get("_repo_id")
+            if repo_id not in cs_by_repo:
+                cs_by_repo[repo_id] = []
+            cs_by_repo[repo_id].append(alert)
+        
+        for repo_id, alerts in cs_by_repo.items():
+            cs_alerts = build_fact_ghas_alert(alerts, "code_scanning", repo_id=repo_id)
+            if not cs_alerts.empty:
+                all_alerts.append(cs_alerts)
     
     if all_dependabot:
-        dep_alerts = build_fact_ghas_alert(all_dependabot, "dependabot")
-        if not dep_alerts.empty:
-            all_alerts.append(dep_alerts)
+        # Group by repo_id
+        dep_by_repo = {}
+        for alert in all_dependabot:
+            repo_id = alert.get("_repo_id")
+            if repo_id not in dep_by_repo:
+                dep_by_repo[repo_id] = []
+            dep_by_repo[repo_id].append(alert)
+        
+        for repo_id, alerts in dep_by_repo.items():
+            dep_alerts = build_fact_ghas_alert(alerts, "dependabot", repo_id=repo_id)
+            if not dep_alerts.empty:
+                all_alerts.append(dep_alerts)
     
     if all_alerts:
         fact_ghas_alert = pd.concat(all_alerts, ignore_index=True)
+        # Add date_id for date filtering
+        if "created_at" in fact_ghas_alert.columns and not dim_date.empty:
+            fact_ghas_alert["created_date"] = pd.to_datetime(fact_ghas_alert["created_at"]).dt.date
+            fact_ghas_alert = fact_ghas_alert.merge(
+                dim_date[["calendar_date", "date_id"]],
+                left_on="created_date",
+                right_on="calendar_date",
+                how="left"
+            ).drop(columns=["created_date", "calendar_date"], errors="ignore")
+        
         fact_ghas_alert.to_csv(f"{output_dir}/fact_ghas_alert.csv", index=False)
         stats["fact_ghas_alert"] = len(fact_ghas_alert)
         logger.info(f"✓ Transformed {stats['fact_ghas_alert']} GHAS alert records")

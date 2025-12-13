@@ -29,6 +29,7 @@ Hybrid-ready reference implementation to ingest data from multiple GitHub enterp
 - **[etl/](etl/)** – Python ingestion and transformation pipeline
 - **[sql/schema.sql](sql/schema.sql)** – Data warehouse star schema DDL
 - **[powerbi/model.md](powerbi/model.md)** – Power BI semantic model, relationships, and DAX measures
+- **[powerbi/DASHBOARD_GUIDE.md](powerbi/DASHBOARD_GUIDE.md)** – Comprehensive step-by-step dashboard creation guide
 - **[tests/](tests/)** – Comprehensive test suite with 32 tests
 - **[.github/workflows/ingest.yml](.github/workflows/ingest.yml)** – Automated ingestion workflow
 
@@ -91,8 +92,9 @@ python etl/transform.py
 1. Import `curated/*.csv` files into Power BI Desktop
 2. Create relationships following [powerbi/model.md](powerbi/model.md)
 3. Add DAX measures from the model documentation
-4. Build dashboards (Executive, Engineering Manager, Developer)
-5. Publish to Power BI Service
+4. **Follow the comprehensive [Power BI Dashboard Guide](powerbi/DASHBOARD_GUIDE.md)** for step-by-step dashboard creation
+5. Build dashboards (Executive, Engineering Manager, Developer)
+6. Publish to Power BI Service
 
 ## 📊 What Data Is Collected?
 
