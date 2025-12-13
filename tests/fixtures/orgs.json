@@ -1,0 +1,16 @@
+[
+  {
+    "id": 1001,
+    "login": "test-org",
+    "name": "Test Organization",
+    "copilot_enabled": true,
+    "created_at": "2020-06-01T00:00:00Z"
+  },
+  {
+    "id": 1002,
+    "login": "test-org-2",
+    "name": "Test Organization 2",
+    "copilot_enabled": false,
+    "created_at": "2021-01-15T00:00:00Z"
+  }
+]
