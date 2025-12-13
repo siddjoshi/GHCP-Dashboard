@@ -118,9 +118,7 @@ python -m pytest tests/ --cov=etl --cov-report=html
 ### Storage Functions
 
 Use functions from `etl/storage.py`:
-- `put_raw()`: Store raw JSON data
-- `get_raw()`: Retrieve raw JSON data
-- `list_raw()`: List stored objects
+- `put_raw(path, obj, backend, **kwargs)`: Store raw JSON data
 
 ### Storage Conventions
 
@@ -215,7 +213,8 @@ Before committing code:
 from etl.common import fetch_paginated
 
 url = "https://api.github.com/enterprises/{slug}/copilot/billing/seats"
-seats = fetch_paginated(url, token)
+# params is optional
+seats = fetch_paginated(url, token, params=None)
 ```
 
 ### Storing Data
