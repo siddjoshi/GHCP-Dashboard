@@ -32,9 +32,12 @@ def put_raw(
         p = pathlib.Path(path)
         p.parent.mkdir(parents=True, exist_ok=True)
         if encryption_key is not None:
-            fernet = Fernet(encryption_key.encode() if isinstance(encryption_key, str) else encryption_key)
-            encrypted_data = fernet.encrypt(data.encode("utf-8"))
-            p.write_bytes(encrypted_data)
+            try:
+                fernet = Fernet(encryption_key.encode() if isinstance(encryption_key, str) else encryption_key)
+                encrypted_data = fernet.encrypt(data.encode("utf-8"))
+                p.write_bytes(encrypted_data)
+            except Exception as e:
+                raise ValueError(f"Invalid encryption key: {e}") from e
         else:
             p.write_text(data, encoding="utf-8")
     elif backend == "s3":

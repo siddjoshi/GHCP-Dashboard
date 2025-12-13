@@ -173,3 +173,13 @@ class TestPutRaw:
         # Verify data is plain text (not encrypted)
         stored_data = json.loads(test_path.read_text())
         assert stored_data == test_data
+
+    @pytest.mark.unit
+    def test_local_storage_with_invalid_encryption_key(self, tmp_path):
+        """Test storing data with invalid encryption key raises error."""
+        test_data = {"id": 999, "name": "test4"}
+        test_path = tmp_path / "invalid" / "data.json"
+        invalid_key = "not_a_valid_fernet_key"
+        
+        with pytest.raises(ValueError, match="Invalid encryption key"):
+            put_raw(str(test_path), test_data, backend="local", encryption_key=invalid_key)
