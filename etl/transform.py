@@ -1,6 +1,8 @@
 import json
 import logging
+import os
 import pathlib
+import sys
 from typing import List, Dict, Any, Optional
 
 import pandas as pd
@@ -213,13 +215,25 @@ def build_dim_copilot_seat(seats_json: List[dict], ent_id: Optional[int] = None,
     if df.empty:
         return pd.DataFrame(columns=DIM_COPILOT_SEAT_COLUMNS)
     
-    # Extract user information from nested structures
+    # Extract user information from nested structures using vectorized operations
     if "assignee" in df.columns:
-        df["user_id"] = df["assignee"].apply(lambda x: x.get("id") if isinstance(x, dict) else None)
-        df["login"] = df["assignee"].apply(lambda x: x.get("login") if isinstance(x, dict) else None)
+        # Use json_normalize for better performance with nested data
+        assignee_data = pd.json_normalize(df["assignee"].dropna())
+        if not assignee_data.empty and "id" in assignee_data.columns:
+            df["user_id"] = assignee_data["id"].values
+            df["login"] = assignee_data.get("login", pd.Series([None] * len(assignee_data))).values
+        else:
+            df["user_id"] = None
+            df["login"] = None
     elif "user" in df.columns:
-        df["user_id"] = df["user"].apply(lambda x: x.get("id") if isinstance(x, dict) else None)
-        df["login"] = df["user"].apply(lambda x: x.get("login") if isinstance(x, dict) else None)
+        # Use json_normalize for better performance with nested data
+        user_data = pd.json_normalize(df["user"].dropna())
+        if not user_data.empty and "id" in user_data.columns:
+            df["user_id"] = user_data["id"].values
+            df["login"] = user_data.get("login", pd.Series([None] * len(user_data))).values
+        else:
+            df["user_id"] = None
+            df["login"] = None
     
     # Generate seat_id (composite of user_id and assignment time)
     if "user_id" in df.columns:
@@ -382,9 +396,27 @@ def build_fact_issue(issues_json: List[dict]) -> pd.DataFrame:
         df["closed_at"] = pd.to_datetime(df["closed_at"], utc=True)
     
     # Calculate SLA breach (example: 7 days for issues)
-    if "created_at" in df.columns and "closed_at" in df.columns:
-        df["resolution_time_hours"] = (df["closed_at"] - df["created_at"]).dt.total_seconds() / 3600
-        df["sla_breached"] = df["resolution_time_hours"] > (7 * 24)  # 7 days
+    if "created_at" in df.columns:
+        now = pd.Timestamp.utcnow()
+        # Calculate age for all issues
+        df["age_days"] = (now - df["created_at"]).dt.total_seconds() / (3600 * 24)
+        
+        # For closed issues, calculate resolution time
+        if "closed_at" in df.columns:
+            df["resolution_time_hours"] = (df["closed_at"] - df["created_at"]).dt.total_seconds() / 3600
+            # Closed issues breach SLA if resolution time > 7 days
+            closed_breach = df["closed_at"].notna() & (df["resolution_time_hours"] > (7 * 24))
+        else:
+            closed_breach = pd.Series([False] * len(df))
+        
+        # Open issues breach SLA if age > 7 days
+        if "state" in df.columns:
+            open_breach = (df["state"] == "open") & (df["age_days"] > 7)
+        else:
+            # If no state column, check if closed_at is null for open issues
+            open_breach = df.get("closed_at", pd.Series([pd.NaT] * len(df))).isna() & (df["age_days"] > 7)
+        
+        df["sla_breached"] = closed_breach | open_breach
     else:
         df["sla_breached"] = False
     
@@ -437,13 +469,10 @@ def build_fact_ghas_alert(alerts_json: List[dict], alert_type: str = "code_scann
     if "created_at" in df.columns:
         now = pd.Timestamp.utcnow()
         df["age_days"] = (now - df["created_at"]).dt.total_seconds() / (3600 * 24)
-        df["sla_breached"] = df.apply(
-            lambda row: (
-                (row["severity"] in ["high", "critical"] and row["age_days"] > 30) or
-                (row["severity"] in ["medium", "low"] and row["age_days"] > 90)
-            ) if pd.notna(row.get("age_days")) else False,
-            axis=1
-        )
+        # Vectorized SLA breach calculation for better performance
+        high_critical_breach = (df["severity"].isin(["high", "critical"])) & (df["age_days"] > 30)
+        medium_low_breach = (df["severity"].isin(["medium", "low"])) & (df["age_days"] > 90)
+        df["sla_breached"] = (high_critical_breach | medium_low_breach) & df["age_days"].notna()
     else:
         df["sla_breached"] = False
     
@@ -484,8 +513,6 @@ def transform_all(enterprise_slug: str, output_dir: str = "curated") -> Dict[str
     Returns:
         Dictionary with row counts for each transformed table
     """
-    import os
-    
     # Create output directory if it doesn't exist
     os.makedirs(output_dir, exist_ok=True)
     
@@ -676,9 +703,6 @@ def example_transform():
 
 def main():
     """Main entry point for the transformation pipeline."""
-    import sys
-    import os
-    
     # Get enterprise slug from environment or command line
     if len(sys.argv) > 1:
         enterprise_slug = sys.argv[1]

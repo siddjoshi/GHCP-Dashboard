@@ -1,7 +1,4 @@
 """Tests for Copilot-related transformation functions."""
-import pandas as pd
-import pytest
-
 from etl.transform import (
     build_dim_enterprise,
     build_dim_org,

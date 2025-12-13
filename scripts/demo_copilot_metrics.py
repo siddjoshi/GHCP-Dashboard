@@ -7,7 +7,6 @@ to analyze GitHub Copilot usage data.
 """
 
 import sys
-import pandas as pd
 from pathlib import Path
 
 # Add parent directory to path for imports
@@ -167,8 +166,11 @@ def analyze_copilot_usage(usage_data, ent_id=12345):
         'suggestions_accepted': 'sum',
         'total_engaged_users': 'max'
     })
-    editor_stats['acceptance_rate'] = (
-        editor_stats['suggestions_accepted'] / editor_stats['suggestions_offered'] * 100
+    # Calculate acceptance rate with safe division
+    editor_stats['acceptance_rate'] = editor_stats.apply(
+        lambda row: (row['suggestions_accepted'] / row['suggestions_offered'] * 100) 
+        if row['suggestions_offered'] > 0 else 0, 
+        axis=1
     )
     print(editor_stats.to_string())
     
@@ -179,8 +181,11 @@ def analyze_copilot_usage(usage_data, ent_id=12345):
         'suggestions_accepted': 'sum',
         'total_engaged_users': 'max'
     })
-    lang_stats['acceptance_rate'] = (
-        lang_stats['suggestions_accepted'] / lang_stats['suggestions_offered'] * 100
+    # Calculate acceptance rate with safe division
+    lang_stats['acceptance_rate'] = lang_stats.apply(
+        lambda row: (row['suggestions_accepted'] / row['suggestions_offered'] * 100) 
+        if row['suggestions_offered'] > 0 else 0, 
+        axis=1
     )
     print(lang_stats.to_string())
     
@@ -292,7 +297,7 @@ def main():
     seats_data, usage_data = load_sample_data()
     
     # Analyze seats
-    dim_seats = analyze_copilot_seats(seats_data)
+    analyze_copilot_seats(seats_data)
     
     # Analyze usage
     fact_usage = analyze_copilot_usage(usage_data)
