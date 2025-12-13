@@ -1,18 +1,16 @@
 """Unit tests for common.py module."""
-import json
 import time
-from unittest.mock import Mock, patch
 
 import pytest
-import requests
 import responses
 
-from etl.common import RateLimitError, gh_get, fetch_paginated
+from etl.common import gh_get, fetch_paginated
 
 
 class TestGhGet:
     """Test cases for gh_get function."""
 
+    @pytest.mark.unit
     @responses.activate
     def test_successful_request(self):
         """Test successful API request."""
@@ -35,6 +33,7 @@ class TestGhGet:
         assert len(responses.calls) == 1
         assert responses.calls[0].request.headers["Authorization"] == f"token {token}"
 
+    @pytest.mark.unit
     @responses.activate
     def test_request_with_next_link(self):
         """Test API request with pagination link."""
@@ -58,6 +57,8 @@ class TestGhGet:
         assert data == expected_data
         assert next_link == next_url
 
+    @pytest.mark.unit
+    @pytest.mark.slow
     @responses.activate
     def test_rate_limit_handling(self):
         """Test rate limit error handling."""
@@ -80,6 +81,8 @@ class TestGhGet:
         with pytest.raises(RetryError):
             gh_get(url, token)
 
+    @pytest.mark.unit
+    @pytest.mark.slow
     @responses.activate
     def test_http_error_raises(self):
         """Test that HTTP errors are raised after retries."""
@@ -100,6 +103,7 @@ class TestGhGet:
         with pytest.raises(RetryError):
             gh_get(url, token)
 
+    @pytest.mark.unit
     @responses.activate
     def test_request_with_params(self):
         """Test request with query parameters."""
@@ -123,6 +127,7 @@ class TestGhGet:
 class TestFetchPaginated:
     """Test cases for fetch_paginated function."""
 
+    @pytest.mark.unit
     @responses.activate
     def test_single_page(self):
         """Test fetching single page of results."""
@@ -142,6 +147,7 @@ class TestFetchPaginated:
         assert result == expected_data
         assert len(responses.calls) == 1
 
+    @pytest.mark.unit
     @responses.activate
     def test_multiple_pages(self):
         """Test fetching multiple pages of results."""
@@ -170,6 +176,7 @@ class TestFetchPaginated:
         assert result == page1_data + page2_data
         assert len(responses.calls) == 2
 
+    @pytest.mark.unit
     @responses.activate
     def test_empty_response(self):
         """Test handling of empty response."""
@@ -187,6 +194,7 @@ class TestFetchPaginated:
         
         assert result == []
 
+    @pytest.mark.unit
     @responses.activate
     def test_dict_response(self):
         """Test handling of dict response (non-list)."""

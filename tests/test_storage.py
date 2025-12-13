@@ -1,6 +1,5 @@
 """Unit tests for storage.py module."""
 import json
-import pathlib
 from unittest.mock import Mock, patch
 
 import pytest
@@ -11,6 +10,7 @@ from etl.storage import put_raw
 class TestPutRaw:
     """Test cases for put_raw function."""
 
+    @pytest.mark.unit
     def test_local_storage(self, tmp_path):
         """Test storing data locally."""
         test_data = {"id": 123, "name": "test"}
@@ -22,6 +22,7 @@ class TestPutRaw:
         stored_data = json.loads(test_path.read_text())
         assert stored_data == test_data
 
+    @pytest.mark.unit
     def test_local_storage_creates_parent_dirs(self, tmp_path):
         """Test that local storage creates parent directories."""
         test_data = {"id": 123}
@@ -32,6 +33,7 @@ class TestPutRaw:
         assert test_path.exists()
         assert test_path.parent.exists()
 
+    @pytest.mark.unit
     @patch("etl.storage.boto3.client")
     def test_s3_storage(self, mock_boto_client):
         """Test storing data in S3."""
@@ -51,11 +53,11 @@ class TestPutRaw:
         assert call_args[1]["Key"] == test_path
         assert json.loads(call_args[1]["Body"]) == test_data
 
+    @pytest.mark.unit
     @patch("etl.storage.BlobServiceClient")
     def test_adls_storage(self, mock_blob_service):
         """Test storing data in Azure Data Lake Storage."""
         mock_blob_client = Mock()
-        mock_container_client = Mock()
         mock_service = Mock()
         mock_service.get_blob_client.return_value = mock_blob_client
         mock_blob_service.from_connection_string.return_value = mock_service
@@ -73,6 +75,7 @@ class TestPutRaw:
         uploaded_data = json.loads(mock_blob_client.upload_blob.call_args[0][0])
         assert uploaded_data == test_data
 
+    @pytest.mark.unit
     def test_unsupported_backend_raises_error(self):
         """Test that unsupported backend raises ValueError."""
         test_data = {"id": 123}
@@ -80,6 +83,7 @@ class TestPutRaw:
         with pytest.raises(ValueError, match="Unsupported backend"):
             put_raw("test/path.json", test_data, backend="unsupported")
 
+    @pytest.mark.unit
     def test_handles_datetime_serialization(self, tmp_path):
         """Test that datetime objects are serialized properly."""
         from datetime import datetime
@@ -96,6 +100,7 @@ class TestPutRaw:
         stored_text = test_path.read_text()
         assert "2023-01-15" in stored_text
 
+    @pytest.mark.unit
     def test_handles_complex_nested_data(self, tmp_path):
         """Test storing complex nested data structures."""
         test_data = {

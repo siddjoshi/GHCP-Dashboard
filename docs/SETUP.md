@@ -62,7 +62,11 @@ cd GHCP-Dashboard
 ### 2. Install Python Dependencies
 
 ```bash
+# Install production dependencies
 pip install -r etl/requirements.txt
+
+# For development/testing, also install test dependencies
+pip install -r requirements-test.txt
 ```
 
 This will install all required packages:
@@ -73,7 +77,11 @@ This will install all required packages:
 - `azure-storage-blob` - Azure storage client (if using ADLS)
 - `boto3` - AWS SDK (if using S3)
 - `pyyaml` - YAML parsing
-- Test frameworks (pytest, pytest-mock, responses)
+
+**Test dependencies** (requirements-test.txt):
+- `pytest` - Testing framework
+- `pytest-mock` - Mocking support
+- `responses` - HTTP request mocking
 
 ### 3. Verify Installation
 
@@ -365,14 +373,9 @@ Follow the model definition in `powerbi/model.md`:
 Copy measures from `powerbi/model.md`, for example:
 
 ```dax
-PR Lead Time (hrs) = 
-    AVERAGEX(fact_pr, fact_pr[lead_time_hours])
+PR Lead Time (hrs) = AVERAGEX(fact_pr, fact_pr[lead_time_hours])
 
-Copilot Acceptance Rate = 
-    DIVIDE(
-        SUM(fact_copilot_usage[suggestions_accepted]), 
-        SUM(fact_copilot_usage[suggestions_offered])
-    )
+Copilot Acceptance Rate = DIVIDE(SUM(fact_copilot_usage[suggestions_accepted]), SUM(fact_copilot_usage[suggestions_offered]))
 ```
 
 ### 4. Create Reports
@@ -451,7 +454,7 @@ Should output: `✅ Validation PASSED`
 python -m pytest tests/ -v
 ```
 
-Should show: `32 passed`
+All tests should pass.
 
 ### 3. Test End-to-End
 

@@ -1,8 +1,6 @@
 """Integration tests for ingest.py module."""
 import json
 import os
-import pathlib
-from unittest.mock import Mock, patch
 
 import pytest
 import responses
@@ -44,6 +42,7 @@ def test_config_dir(tmp_path):
 class TestLoadConfig:
     """Test cases for load_config function."""
 
+    @pytest.mark.integration
     def test_load_default_config(self, test_config_dir, monkeypatch):
         """Test loading configuration from default paths."""
         monkeypatch.setenv("ENTERPRISE_CONFIG", str(test_config_dir / "enterprises.json"))
@@ -56,6 +55,7 @@ class TestLoadConfig:
         assert "ent_tokens" in secrets
         assert secrets["ent_tokens"]["test-ent"] == "ghp_test_token"
 
+    @pytest.mark.integration
     def test_load_custom_config_paths(self, test_config_dir, monkeypatch):
         """Test loading configuration from custom paths."""
         ent_path = str(test_config_dir / "enterprises.json")
@@ -73,6 +73,7 @@ class TestLoadConfig:
 class TestIngestEnterprise:
     """Test cases for ingest_enterprise function."""
 
+    @pytest.mark.integration
     @responses.activate
     def test_basic_ingestion(self, tmp_path):
         """Test basic enterprise data ingestion."""
@@ -145,6 +146,7 @@ class TestIngestEnterprise:
         assert (tmp_path / "raw/enterprise/test-ent/copilot_usage.json").exists()
         assert (tmp_path / "raw/enterprise/test-ent/audit_log.json").exists()
 
+    @pytest.mark.integration
     @responses.activate
     def test_org_allow_filter(self, tmp_path):
         """Test that org_allow filter works correctly."""
@@ -212,6 +214,7 @@ class TestIngestEnterprise:
         assert (tmp_path / "raw/orgs/allowed-org/repos.json").exists()
         assert not (tmp_path / "raw/orgs/other-org/repos.json").exists()
 
+    @pytest.mark.integration
     @responses.activate
     def test_org_deny_filter(self, tmp_path):
         """Test that org_deny filter works correctly."""

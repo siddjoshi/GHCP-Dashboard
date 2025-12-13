@@ -25,7 +25,7 @@ Expected output:
 tests/test_common.py::TestGhGet::test_successful_request PASSED               [  3%]
 tests/test_common.py::TestGhGet::test_request_with_next_link PASSED           [  6%]
 ...
-================================ 32 passed in 58.81s =================================
+================================ 32 passed in 57.56s =================================
 ```
 
 ### Run Specific Test Module

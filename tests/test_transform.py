@@ -1,8 +1,4 @@
 """Unit tests for transform.py module."""
-import json
-import pathlib
-from datetime import datetime
-
 import pandas as pd
 import pytest
 
@@ -12,6 +8,7 @@ from etl.transform import build_dim_repo, build_fact_pr
 class TestBuildDimRepo:
     """Test cases for build_dim_repo function."""
 
+    @pytest.mark.unit
     def test_basic_transformation(self):
         """Test basic repository dimension transformation."""
         repos_json = [
@@ -37,9 +34,10 @@ class TestBuildDimRepo:
         
         assert len(df) == 2
         assert list(df["id"]) == [1, 2]
-        assert all(df["is_current"] == True)
+        assert df["is_current"].all()
         assert all(df["effective_to"] == pd.Timestamp.max)
 
+    @pytest.mark.unit
     def test_empty_repos_list(self):
         """Test handling of empty repositories list."""
         repos_json = []
@@ -48,6 +46,7 @@ class TestBuildDimRepo:
         
         assert len(df) == 0
 
+    @pytest.mark.unit
     def test_includes_scd2_columns(self):
         """Test that SCD2 columns are included."""
         repos_json = [
@@ -66,8 +65,9 @@ class TestBuildDimRepo:
         assert "effective_from" in df.columns
         assert "effective_to" in df.columns
         assert "is_current" in df.columns
-        assert df["is_current"].iloc[0] == True
+        assert df["is_current"].iloc[0]
 
+    @pytest.mark.unit
     def test_filters_to_required_columns(self):
         """Test that only required columns are returned."""
         repos_json = [
@@ -95,6 +95,7 @@ class TestBuildDimRepo:
 class TestBuildFactPr:
     """Test cases for build_fact_pr function."""
 
+    @pytest.mark.unit
     def test_basic_transformation(self):
         """Test basic PR fact transformation."""
         prs_json = [
@@ -117,6 +118,7 @@ class TestBuildFactPr:
         assert df["state"].iloc[0] == "closed"
         assert df["lead_time_hours"].iloc[0] == 4.0
 
+    @pytest.mark.unit
     def test_empty_prs_list(self):
         """Test handling of empty PR list."""
         prs_json = []
@@ -125,6 +127,7 @@ class TestBuildFactPr:
         
         assert len(df) == 0
 
+    @pytest.mark.unit
     def test_lead_time_calculation(self):
         """Test lead time calculation."""
         prs_json = [
@@ -144,6 +147,7 @@ class TestBuildFactPr:
         # 6.5 hours between 10:00 and 16:30
         assert df["lead_time_hours"].iloc[0] == 6.5
 
+    @pytest.mark.unit
     def test_null_merged_at(self):
         """Test handling of PRs without merge date (open PRs)."""
         prs_json = [
@@ -164,6 +168,7 @@ class TestBuildFactPr:
         assert pd.isna(df["merged_at"].iloc[0])
         assert pd.isna(df["lead_time_hours"].iloc[0])
 
+    @pytest.mark.unit
     def test_datetime_parsing(self):
         """Test that datetime strings are properly parsed."""
         prs_json = [
@@ -184,6 +189,7 @@ class TestBuildFactPr:
         assert isinstance(df["merged_at"].iloc[0], pd.Timestamp)
         assert isinstance(df["closed_at"].iloc[0], pd.Timestamp)
 
+    @pytest.mark.unit
     def test_includes_only_required_columns(self):
         """Test that only required columns are returned."""
         prs_json = [
@@ -209,6 +215,7 @@ class TestBuildFactPr:
         ]
         assert list(df.columns) == expected_cols
 
+    @pytest.mark.unit
     def test_multiple_prs(self):
         """Test processing multiple PRs."""
         prs_json = [
