@@ -1,4 +1,5 @@
 requests
+cryptography==46.0.3
 pandas
 tenacity
 python-dateutil
