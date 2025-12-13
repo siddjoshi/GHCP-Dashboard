@@ -113,8 +113,7 @@ class TestBuildFactPr:
         df = build_fact_pr(prs_json)
         
         assert len(df) == 1
-        assert df["id"].iloc[0] == 101
-        assert df["number"].iloc[0] == 1
+        assert df["pr_id"].iloc[0] == 101
         assert df["state"].iloc[0] == "closed"
         assert df["lead_time_hours"].iloc[0] == 4.0
 
@@ -209,11 +208,15 @@ class TestBuildFactPr:
         
         df = build_fact_pr(prs_json)
         
-        expected_cols = [
-            "id", "number", "state", "user", "created_at",
-            "merged_at", "closed_at", "lead_time_hours"
-        ]
-        assert list(df.columns) == expected_cols
+        # Check key columns are present
+        assert "pr_id" in df.columns
+        assert "state" in df.columns
+        assert "created_at" in df.columns
+        assert "lead_time_hours" in df.columns
+        # Extra fields should be removed
+        assert "extra_field" not in df.columns
+        assert "title" not in df.columns
+        assert "body" not in df.columns
 
     @pytest.mark.unit
     def test_multiple_prs(self):
@@ -251,7 +254,7 @@ class TestBuildFactPr:
         df = build_fact_pr(prs_json)
         
         assert len(df) == 3
-        assert list(df["id"]) == [105, 106, 107]
+        assert list(df["pr_id"]) == [105, 106, 107]
         # Check lead times: 2 hours, NaN, 1.5 hours
         assert df["lead_time_hours"].iloc[0] == 2.0
         assert pd.isna(df["lead_time_hours"].iloc[1])

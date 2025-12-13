@@ -898,6 +898,15 @@ def transform_all(enterprise_slug: str, output_dir: str = "curated") -> Dict[str
     else:
         stats["dim_org"] = 0
     
+    # Build date dimension FIRST (needed for date_id mapping in fact tables)
+    dim_date = build_dim_date()
+    if not dim_date.empty:
+        dim_date.to_csv(f"{output_dir}/dim_date.csv", index=False)
+        stats["dim_date"] = len(dim_date)
+        logger.info(f"✓ Created date dimension with {stats['dim_date']} dates")
+    else:
+        stats["dim_date"] = 0
+    
     # Transform Copilot seats
     copilot_seats_data = _load_json(f"raw/enterprise/{enterprise_slug}/copilot_seats.json")
     dim_copilot_seat = build_dim_copilot_seat(copilot_seats_data, ent_id)
@@ -927,13 +936,6 @@ def transform_all(enterprise_slug: str, output_dir: str = "curated") -> Dict[str
         logger.info(f"✓ Transformed {stats['fact_copilot_usage']} Copilot usage records")
     else:
         stats["fact_copilot_usage"] = 0
-    
-    # Build date dimension first (needed for date_id mapping)
-    dim_date = build_dim_date()
-    if not dim_date.empty:
-        dim_date.to_csv(f"{output_dir}/dim_date.csv", index=False)
-        stats["dim_date"] = len(dim_date)
-        logger.info(f"✓ Created date dimension with {stats['dim_date']} dates")
     
     # Process organization-level data
     all_repos = []

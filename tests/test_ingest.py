@@ -134,6 +134,14 @@ class TestIngestEnterprise:
             status=200
         )
         
+        # Mock teams endpoint (v2.0)
+        responses.add(
+            responses.GET,
+            "https://api.github.com/orgs/test-org/teams",
+            json=[],
+            status=200
+        )
+        
         # Change to tmp_path
         os.chdir(tmp_path)
         
@@ -206,6 +214,14 @@ class TestIngestEnterprise:
             status=200
         )
         
+        # Mock teams endpoint for allowed-org (v2.0)
+        responses.add(
+            responses.GET,
+            "https://api.github.com/orgs/allowed-org/teams",
+            json=[],
+            status=200
+        )
+        
         os.chdir(tmp_path)
         
         ingest_enterprise(ent_cfg, token, storage_cfg)
@@ -268,6 +284,14 @@ class TestIngestEnterprise:
         responses.add(
             responses.GET,
             "https://api.github.com/orgs/allowed-org/repos",
+            json=[],
+            status=200
+        )
+        
+        # Mock teams endpoint for allowed-org (v2.0)
+        responses.add(
+            responses.GET,
+            "https://api.github.com/orgs/allowed-org/teams",
             json=[],
             status=200
         )

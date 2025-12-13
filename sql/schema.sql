@@ -44,16 +44,6 @@ CREATE TABLE dim_user (
   is_current BIT
 );
 
-CREATE TABLE dim_team (
-  team_id BIGINT PRIMARY KEY,
-  org_id BIGINT,
-  name NVARCHAR(200),
-  slug NVARCHAR(200),
-  effective_from DATETIME2,
-  effective_to DATETIME2,
-  is_current BIT
-);
-
 CREATE TABLE dim_copilot_seat (
   seat_id BIGINT PRIMARY KEY,
   user_id BIGINT,
