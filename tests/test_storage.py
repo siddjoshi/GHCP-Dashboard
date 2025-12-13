@@ -246,8 +246,8 @@ class TestGetRaw:
         
         put_raw(str(test_path), test_data, backend="local", encryption_key=encryption_key1)
         
-        # Trying to read with wrong key should fail
-        with pytest.raises(Exception):  # Could be cryptography.fernet.InvalidToken or ValueError
+        # Trying to read with wrong key should fail with clear error message
+        with pytest.raises(ValueError, match="Failed to decrypt data"):
             get_raw(str(test_path), backend="local", encryption_key=encryption_key2)
 
     @pytest.mark.unit

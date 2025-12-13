@@ -4,7 +4,7 @@ from typing import Any, Dict, Optional, Union
 
 import boto3
 from azure.storage.blob import BlobServiceClient
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
 
 
 def put_raw(
@@ -86,6 +86,8 @@ def get_raw(
                 data = decrypted_data.decode("utf-8")
             except (ValueError, TypeError) as e:
                 raise ValueError(f"Invalid encryption key: {e}") from e
+            except InvalidToken as e:
+                raise ValueError(f"Failed to decrypt data. The encryption key may be incorrect or the data may be corrupted: {e}") from e
         else:
             data = p.read_text(encoding="utf-8")
         return json.loads(data)
