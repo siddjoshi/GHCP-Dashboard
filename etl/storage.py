@@ -1,6 +1,6 @@
 import json
 import pathlib
-from typing import Any, Dict
+from typing import Any, Dict, Optional, Union
 
 import boto3
 from azure.storage.blob import BlobServiceClient
@@ -11,9 +11,22 @@ def put_raw(
     path: str,
     obj: Any,
     backend: str = "local",
-    encryption_key: str = None,
+    encryption_key: Optional[Union[str, bytes]] = None,
     **kwargs: Dict
 ) -> None:
+    """Store data to specified backend.
+    
+    Args:
+        path: Path where data will be stored
+        obj: Object to serialize and store
+        backend: Storage backend ("local", "s3", or "adls")
+        encryption_key: Optional encryption key for local storage only. Can be string or bytes.
+        **kwargs: Additional backend-specific arguments
+        
+    Note:
+        Encryption is only supported for local backend. The encryption_key parameter
+        is ignored for s3 and adls backends.
+    """
     data = json.dumps(obj, default=str)
     if backend == "local":
         p = pathlib.Path(path)
