@@ -63,7 +63,7 @@ python -m pytest tests/ -v
 # Run specific module
 python -m pytest tests/test_common.py -v
 
-# Run with coverage
+# Run with coverage (requires pytest-cov: pip install pytest-cov)
 python -m pytest tests/ --cov=etl --cov-report=html
 ```
 
@@ -213,8 +213,7 @@ Before committing code:
 from etl.common import fetch_paginated
 
 url = "https://api.github.com/enterprises/{slug}/copilot/billing/seats"
-# params is optional
-seats = fetch_paginated(url, token, params=None)
+seats = fetch_paginated(url, token)
 ```
 
 ### Storing Data
