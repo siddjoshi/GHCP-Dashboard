@@ -1,7 +1,7 @@
 """Unit tests for storage.py module."""
 import json
 import pathlib
-from unittest.mock import Mock, MagicMock, patch
+from unittest.mock import Mock, patch
 
 import pytest
 
