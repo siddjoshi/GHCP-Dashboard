@@ -61,6 +61,7 @@ DIM_USER_COLUMNS = [
 DIM_COPILOT_SEAT_COLUMNS = [
     "seat_id",
     "user_id",
+    "user_login",
     "ent_id",
     "org_id",
     "assigned_at",
@@ -367,6 +368,7 @@ def build_fact_copilot_usage(usage_json: List[dict], ent_id: Optional[int] = Non
         elif "user_id" in record:
             date = record.get("day")
             user_id = record.get("user_id")
+            user_login = record.get("user_login")
             
             base_record = {
                 "date": date,
@@ -374,7 +376,7 @@ def build_fact_copilot_usage(usage_json: List[dict], ent_id: Optional[int] = Non
                 "org_id": None,
                 "repo_id": None,
                 "user_id": user_id,
-                "user_login": record.get("user_login"),
+                "user_login": user_login,
                 "interactions": record.get("user_initiated_interaction_count", 0),
                 "suggestions_offered": record.get("code_generation_activity_count", 0),
                 "suggestions_accepted": record.get("code_acceptance_activity_count", 0),
@@ -397,6 +399,9 @@ def build_fact_copilot_usage(usage_json: List[dict], ent_id: Optional[int] = Non
                 ide_record["lines_suggested"] = ide_data.get("loc_suggested_to_add_sum", 0)
                 ide_record["lines_accepted"] = ide_data.get("loc_added_sum", 0)
                 ide_record["lines_deleted"] = ide_data.get("loc_deleted_sum", 0)
+                # Preserve user_id in IDE-level records
+                ide_record["user_id"] = user_id
+                ide_record["user_login"] = user_login
                 records.append(ide_record)
             
             # If no IDE breakdown, add the base record
@@ -444,6 +449,10 @@ def build_fact_copilot_usage(usage_json: List[dict], ent_id: Optional[int] = Non
     # Convert date to datetime
     if "date" in df.columns:
         df["date"] = pd.to_datetime(df["date"], utc=True)
+    
+    # Convert user_id to nullable integer (from float)
+    if "user_id" in df.columns:
+        df["user_id"] = df["user_id"].astype('Int64')
     
     # Calculate rejection rate
     if "suggestions_offered" in df.columns and "suggestions_accepted" in df.columns:
