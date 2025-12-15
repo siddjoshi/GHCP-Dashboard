@@ -100,6 +100,7 @@ python scripts/validate_config.py
 
 ### 4. Run ETL Pipeline
 
+**Linux/macOS (bash):**
 ```bash
 # Set config paths
 export ENTERPRISE_CONFIG=config/my-enterprises.json
@@ -111,6 +112,21 @@ python etl/ingest.py
 # Transform into analytics-ready tables
 python etl/transform.py
 ```
+
+**Windows (PowerShell):**
+```powershell
+# Set config paths
+$env:ENTERPRISE_CONFIG = "config/my-enterprises.json"
+$env:SECRETS = "config/secrets.json"
+
+# Ingest data from GitHub
+python -m etl.ingest
+
+# Transform into analytics-ready tables
+python -m etl.transform
+```
+
+> ⚠️ **Note**: In PowerShell, use `$env:VARIABLE_NAME` to set environment variables. Do not use `set VARIABLE=value` as it creates shell variables that Python cannot access.
 
 ### 5. Set Up Power BI
 

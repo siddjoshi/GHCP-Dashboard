@@ -292,12 +292,23 @@ aws configure
 
 Fetch raw data from GitHub:
 
+**Linux/macOS (bash):**
 ```bash
 export ENTERPRISE_CONFIG=config/my-enterprises.json
 export SECRETS=config/secrets.json
 
 python etl/ingest.py
 ```
+
+**Windows (PowerShell):**
+```powershell
+$env:ENTERPRISE_CONFIG = "config/my-enterprises.json"
+$env:SECRETS = "config/secrets.json"
+
+python -m etl.ingest
+```
+
+> ⚠️ **Note**: In PowerShell, use `$env:VARIABLE_NAME` to set environment variables. The `set` command creates shell variables that Python cannot read.
 
 **What this does:**
 - Fetches enterprise, organization, and repository metadata
@@ -418,6 +429,7 @@ All tests should pass.
 
 ### 3. Test End-to-End
 
+**Linux/macOS (bash):**
 ```bash
 # Small test with one org
 export ENTERPRISE_CONFIG=config/enterprises.json
@@ -429,6 +441,20 @@ python etl/transform.py
 # Check outputs
 ls raw/
 ls curated/
+```
+
+**Windows (PowerShell):**
+```powershell
+# Small test with one org
+$env:ENTERPRISE_CONFIG = "config/enterprises.json"
+$env:SECRETS = "config/secrets.json"
+
+python -m etl.ingest
+python -m etl.transform
+
+# Check outputs
+Get-ChildItem raw/
+Get-ChildItem curated/
 ```
 
 ### 4. Verify in Power BI

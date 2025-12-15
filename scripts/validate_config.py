@@ -58,7 +58,7 @@ class ConfigValidator:
         for idx, ent in enumerate(data):
             prefix = f"Enterprise #{idx + 1}"
             
-            required_fields = ["slug", "api_url", "type"]
+            required_fields = ["slug", "type"]
             for field in required_fields:
                 if field not in ent:
                     self.add_error(f"{prefix}: Missing required field '{field}'")

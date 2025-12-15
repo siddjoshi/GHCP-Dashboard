@@ -32,11 +32,21 @@ python scripts/validate_config.py
 ```
 
 ### Step 4: Run ETL (1 min)
+
+**Linux/macOS (bash):**
 ```bash
 export ENTERPRISE_CONFIG=config/enterprises.json
 export SECRETS=config/secrets.json
 python etl/ingest.py
 python etl/transform.py
+```
+
+**Windows (PowerShell):**
+```powershell
+$env:ENTERPRISE_CONFIG = "config/enterprises.json"
+$env:SECRETS = "config/secrets.json"
+python -m etl.ingest
+python -m etl.transform
 ```
 
 ### Step 5: Verify (30 sec)
@@ -162,6 +172,8 @@ python scripts/validate_config.py
 ```
 
 ### Test End-to-End (Small Scale)
+
+**Linux/macOS (bash):**
 ```bash
 # Edit config/enterprises.json to limit to 1 org
 export ENTERPRISE_CONFIG=config/enterprises.json
@@ -169,6 +181,16 @@ export SECRETS=config/secrets.json
 python etl/ingest.py
 python etl/transform.py
 ls curated/  # Should see CSV files
+```
+
+**Windows (PowerShell):**
+```powershell
+# Edit config/enterprises.json to limit to 1 org
+$env:ENTERPRISE_CONFIG = "config/enterprises.json"
+$env:SECRETS = "config/secrets.json"
+python -m etl.ingest
+python -m etl.transform
+Get-ChildItem curated/  # Should see CSV files
 ```
 
 ## 🆘 Getting Help

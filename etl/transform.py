@@ -309,10 +309,11 @@ def build_dim_copilot_seat(seats_json: List[dict], ent_id: Optional[int] = None,
 def build_fact_copilot_usage(usage_json: List[dict], ent_id: Optional[int] = None) -> pd.DataFrame:
     """Transform Copilot usage metrics into fact table format.
     
-    Handles the nested structure from GitHub's Copilot usage API which includes:
-    - date
-    - total_active_users
-    - copilot_ide_code_completions with nested editors, models, and languages
+    Handles the new Copilot metrics reports API format which includes:
+    - Enterprise-level aggregated metrics (from enterprise-28-day reports)
+    - User-level detailed metrics (from users-28-day reports)
+    
+    The new format has day_totals with nested totals_by_ide, totals_by_feature, etc.
     """
     if not usage_json:
         logger.info("No Copilot usage data to transform")
@@ -320,36 +321,119 @@ def build_fact_copilot_usage(usage_json: List[dict], ent_id: Optional[int] = Non
     
     records = []
     
-    for day_data in usage_json:
-        date = day_data.get("date")
-        
-        # Navigate through the nested structure
-        code_completions = day_data.get("copilot_ide_code_completions", {})
-        editors = code_completions.get("editors", [])
-        
-        for editor in editors:
-            editor_name = editor.get("name")
-            models = editor.get("models", [])
-            
-            for model in models:
-                languages = model.get("languages", [])
+    for record in usage_json:
+        # Handle enterprise-level report format (has day_totals array)
+        if "day_totals" in record:
+            day_totals = record.get("day_totals", [])
+            for day_data in day_totals:
+                date = day_data.get("day")
                 
-                for lang in languages:
-                    record = {
-                        "date": date,
-                        "ent_id": ent_id,
-                        "org_id": None,  # Will be populated if available
-                        "repo_id": None,  # Will be populated if available
-                        "user_id": None,  # Aggregated data doesn't have individual users
-                        "editor": editor_name,
-                        "language": lang.get("name"),
-                        "suggestions_offered": lang.get("total_code_suggestions", 0),
-                        "suggestions_accepted": lang.get("total_code_acceptances", 0),
-                        "lines_suggested": lang.get("total_code_lines_suggested", 0),
-                        "lines_accepted": lang.get("total_code_lines_accepted", 0),
-                        "total_engaged_users": lang.get("total_engaged_users", 0),
-                    }
-                    records.append(record)
+                # Create a base record for each day with aggregated metrics
+                base_record = {
+                    "date": date,
+                    "ent_id": ent_id or record.get("enterprise_id"),
+                    "org_id": None,
+                    "repo_id": None,
+                    "user_id": None,
+                    "daily_active_users": day_data.get("daily_active_users", 0),
+                    "weekly_active_users": day_data.get("weekly_active_users", 0),
+                    "monthly_active_users": day_data.get("monthly_active_users", 0),
+                    "interactions": day_data.get("user_initiated_interaction_count", 0),
+                    "suggestions_offered": day_data.get("code_generation_activity_count", 0),
+                    "suggestions_accepted": day_data.get("code_acceptance_activity_count", 0),
+                }
+                
+                # Add IDE-level breakdown
+                totals_by_ide = day_data.get("totals_by_ide", [])
+                for ide_data in totals_by_ide:
+                    ide_record = base_record.copy()
+                    ide_record["editor"] = ide_data.get("ide")
+                    ide_record["language"] = None  # Aggregated across languages
+                    ide_record["interactions"] = ide_data.get("user_initiated_interaction_count", 0)
+                    ide_record["suggestions_offered"] = ide_data.get("code_generation_activity_count", 0)
+                    ide_record["suggestions_accepted"] = ide_data.get("code_acceptance_activity_count", 0)
+                    ide_record["lines_suggested"] = ide_data.get("loc_suggested_to_add_sum", 0)
+                    ide_record["lines_accepted"] = ide_data.get("loc_added_sum", 0)
+                    ide_record["lines_deleted"] = ide_data.get("loc_deleted_sum", 0)
+                    records.append(ide_record)
+                
+                # If no IDE breakdown, add the base record
+                if not totals_by_ide:
+                    base_record["editor"] = "all"
+                    base_record["language"] = None
+                    records.append(base_record)
+        
+        # Handle user-level report format (has user_id directly)
+        elif "user_id" in record:
+            date = record.get("day")
+            user_id = record.get("user_id")
+            
+            base_record = {
+                "date": date,
+                "ent_id": ent_id or record.get("enterprise_id"),
+                "org_id": None,
+                "repo_id": None,
+                "user_id": user_id,
+                "user_login": record.get("user_login"),
+                "interactions": record.get("user_initiated_interaction_count", 0),
+                "suggestions_offered": record.get("code_generation_activity_count", 0),
+                "suggestions_accepted": record.get("code_acceptance_activity_count", 0),
+                "lines_suggested": record.get("loc_suggested_to_add_sum", 0),
+                "lines_accepted": record.get("loc_added_sum", 0),
+                "lines_deleted": record.get("loc_deleted_sum", 0),
+                "used_agent": record.get("used_agent", False),
+                "used_chat": record.get("used_chat", False),
+            }
+            
+            # Add IDE-level breakdown for user
+            totals_by_ide = record.get("totals_by_ide", [])
+            for ide_data in totals_by_ide:
+                ide_record = base_record.copy()
+                ide_record["editor"] = ide_data.get("ide")
+                ide_record["language"] = None
+                ide_record["interactions"] = ide_data.get("user_initiated_interaction_count", 0)
+                ide_record["suggestions_offered"] = ide_data.get("code_generation_activity_count", 0)
+                ide_record["suggestions_accepted"] = ide_data.get("code_acceptance_activity_count", 0)
+                ide_record["lines_suggested"] = ide_data.get("loc_suggested_to_add_sum", 0)
+                ide_record["lines_accepted"] = ide_data.get("loc_added_sum", 0)
+                ide_record["lines_deleted"] = ide_data.get("loc_deleted_sum", 0)
+                records.append(ide_record)
+            
+            # If no IDE breakdown, add the base record
+            if not totals_by_ide:
+                base_record["editor"] = "all"
+                base_record["language"] = None
+                records.append(base_record)
+        
+        # Handle legacy format (nested copilot_ide_code_completions)
+        elif "copilot_ide_code_completions" in record:
+            date = record.get("date")
+            code_completions = record.get("copilot_ide_code_completions", {})
+            editors = code_completions.get("editors", [])
+            
+            for editor in editors:
+                editor_name = editor.get("name")
+                models = editor.get("models", [])
+                
+                for model in models:
+                    languages = model.get("languages", [])
+                    
+                    for lang in languages:
+                        legacy_record = {
+                            "date": date,
+                            "ent_id": ent_id,
+                            "org_id": None,
+                            "repo_id": None,
+                            "user_id": None,
+                            "editor": editor_name,
+                            "language": lang.get("name"),
+                            "suggestions_offered": lang.get("total_code_suggestions", 0),
+                            "suggestions_accepted": lang.get("total_code_acceptances", 0),
+                            "lines_suggested": lang.get("total_code_lines_suggested", 0),
+                            "lines_accepted": lang.get("total_code_lines_accepted", 0),
+                            "total_engaged_users": lang.get("total_engaged_users", 0),
+                        }
+                        records.append(legacy_record)
     
     if not records:
         logger.info("No Copilot usage records extracted from data")
@@ -362,7 +446,16 @@ def build_fact_copilot_usage(usage_json: List[dict], ent_id: Optional[int] = Non
         df["date"] = pd.to_datetime(df["date"], utc=True)
     
     # Calculate rejection rate
-    df["suggestions_rejected"] = df["suggestions_offered"] - df["suggestions_accepted"]
+    if "suggestions_offered" in df.columns and "suggestions_accepted" in df.columns:
+        df["suggestions_rejected"] = df["suggestions_offered"] - df["suggestions_accepted"]
+    
+    # Calculate acceptance rate
+    if "suggestions_offered" in df.columns and "suggestions_accepted" in df.columns:
+        df["acceptance_rate"] = df.apply(
+            lambda row: row["suggestions_accepted"] / row["suggestions_offered"] 
+            if row["suggestions_offered"] > 0 else 0, 
+            axis=1
+        )
     
     logger.info(f"Transformed {len(df)} Copilot usage records")
     return df
@@ -908,7 +1001,20 @@ def transform_all(enterprise_slug: str, output_dir: str = "curated") -> Dict[str
         stats["dim_date"] = 0
     
     # Transform Copilot seats
-    copilot_seats_data = _load_json(f"raw/enterprise/{enterprise_slug}/copilot_seats.json")
+    copilot_seats_raw = _load_json(f"raw/enterprise/{enterprise_slug}/copilot_seats.json")
+    # Extract seats array from API response wrapper
+    if copilot_seats_raw:
+        if isinstance(copilot_seats_raw, list) and copilot_seats_raw and "seats" in copilot_seats_raw[0]:
+            # Wrapper format: [{"total_seats": N, "seats": [...]}]
+            copilot_seats_data = copilot_seats_raw[0].get("seats", [])
+        elif isinstance(copilot_seats_raw, dict) and "seats" in copilot_seats_raw:
+            # Wrapper format: {"total_seats": N, "seats": [...]}
+            copilot_seats_data = copilot_seats_raw.get("seats", [])
+        else:
+            # Direct seats array format
+            copilot_seats_data = copilot_seats_raw
+    else:
+        copilot_seats_data = []
     dim_copilot_seat = build_dim_copilot_seat(copilot_seats_data, ent_id)
     if not dim_copilot_seat.empty:
         dim_copilot_seat.to_csv(f"{output_dir}/dim_copilot_seat.csv", index=False)
@@ -917,8 +1023,28 @@ def transform_all(enterprise_slug: str, output_dir: str = "curated") -> Dict[str
     else:
         stats["dim_copilot_seat"] = 0
     
-    # Transform Copilot usage metrics
-    copilot_usage_data = _load_json(f"raw/enterprise/{enterprise_slug}/copilot_usage.json")
+    # Transform Copilot usage metrics (try new format files first, then legacy)
+    copilot_usage_data = []
+    
+    # Try new enterprise usage format
+    enterprise_usage = _load_json(f"raw/enterprise/{enterprise_slug}/copilot_usage_enterprise.json")
+    if enterprise_usage:
+        copilot_usage_data.extend(enterprise_usage)
+        logger.info(f"Loaded {len(enterprise_usage)} enterprise usage records")
+    
+    # Try new user-level usage format
+    user_usage = _load_json(f"raw/enterprise/{enterprise_slug}/copilot_usage_users.json")
+    if user_usage:
+        copilot_usage_data.extend(user_usage)
+        logger.info(f"Loaded {len(user_usage)} user-level usage records")
+    
+    # Fallback to legacy format if new files don't exist
+    if not copilot_usage_data:
+        legacy_usage = _load_json(f"raw/enterprise/{enterprise_slug}/copilot_usage.json")
+        if legacy_usage:
+            copilot_usage_data = legacy_usage
+            logger.info(f"Loaded {len(legacy_usage)} legacy usage records")
+    
     fact_copilot_usage = build_fact_copilot_usage(copilot_usage_data, ent_id)
     if not fact_copilot_usage.empty:
         # Add date_id for proper date filtering (fact_copilot_usage has "date" column)
