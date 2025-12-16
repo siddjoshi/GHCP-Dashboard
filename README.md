@@ -41,6 +41,12 @@
 - **[powerbi/DASHBOARD_GUIDE.md](powerbi/DASHBOARD_GUIDE.md)** – Step-by-step dashboard creation
 - **[powerbi/DAX_MEASURES_COMPREHENSIVE.md](powerbi/DAX_MEASURES_COMPREHENSIVE.md)** – 🆕 80+ DAX measures for all metrics
 
+### 📊 NEW: Copilot User Usage Analytics
+- **[docs/SOLUTION_OVERVIEW.md](docs/SOLUTION_OVERVIEW.md)** – 🎯 Complete solution overview and quick start
+- **[docs/USER_USAGE_TRANSFORM.md](docs/USER_USAGE_TRANSFORM.md)** – User-level data aggregation guide
+- **[docs/POWERBI_USER_USAGE_DASHBOARD.md](docs/POWERBI_USER_USAGE_DASHBOARD.md)** – Comprehensive Power BI dashboard guide (829 lines)
+- **[docs/POWERBI_QUICK_REFERENCE.md](docs/POWERBI_QUICK_REFERENCE.md)** – Quick reference for rapid dashboard creation
+
 ### 📚 Technical Reference
 - **[docs/API.md](docs/API.md)** – Python API documentation
 - **[powerbi/model.md](powerbi/model.md)** – Complete data model with 16 tables
@@ -111,6 +117,9 @@ python etl/ingest.py
 
 # Transform into analytics-ready tables
 python etl/transform.py
+
+# NEW: Generate user-level Copilot usage summary
+python etl/transform_user_usage.py <enterprise-slug>
 ```
 
 **Windows (PowerShell):**
@@ -124,6 +133,9 @@ python -m etl.ingest
 
 # Transform into analytics-ready tables
 python -m etl.transform
+
+# NEW: Generate user-level Copilot usage summary
+python etl\transform_user_usage.py <enterprise-slug>
 ```
 
 > ⚠️ **Note**: In PowerShell, use `$env:VARIABLE_NAME` to set environment variables. Do not use `set VARIABLE=value` as it creates shell variables that Python cannot access.
